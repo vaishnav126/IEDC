@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from "react";
+import type { ReactNode } from "react";
 import "../styles/globals.css";
 import { AppShell } from "../components/layout/AppShell";
 import { ClientProviders } from "../components/Providers";
@@ -37,6 +37,7 @@ const themeInitScript = `
     root.dataset.colorBlind = colorBlind ? 'true' : 'false';
     root.dataset.boldText = boldText ? 'true' : 'false';
     root.style.colorScheme = resolved;
+    root.style.fontSize = textSize === 's' ? '14px' : textSize === 'l' ? '18px' : '16px';
   } catch (e) {
     document.documentElement.dataset.theme = 'light';
   }

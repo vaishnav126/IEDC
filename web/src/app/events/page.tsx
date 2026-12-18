@@ -16,6 +16,8 @@ function EventsPageInner() {
   const [events, setEvents] = useState<EventWithRegistration[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "upcoming">("all");
+  const [q, setQ] = useState("");
+  const [typeFilter, setTypeFilter] = useState("all");
 
   useEffect(() => {
     let active = true;
@@ -45,9 +47,13 @@ function EventsPageInner() {
   }, [focus, state]);
 
   const visible = useMemo(() => {
-    if (filter === "open") return events.filter((e) => isRegistrationOpen(e));
-    return events;
-  }, [events, filter]);
+    let out = events;
+    if (filter === "open") out = out.filter((e) => isRegistrationOpen(e));
+    if (typeFilter !== "all") out = out.filter((e) => (e.type || "other") === typeFilter);
+    const needle = q.trim().toLowerCase();
+    if (needle) out = out.filter((e) => ${e.title}   .toLowerCase().includes(needle));
+    return out;
+  }, [events, filter, typeFilter, q]);
 
   function onEventChange(next: EventWithRegistration) {
     setEvents((prev) => prev.map((e) => (e.id === next.id ? next : e)));
@@ -61,28 +67,48 @@ function EventsPageInner() {
         <p className="muted" style={{ margin: 0, maxWidth: 700, lineHeight: 1.7 }}>
           Upcoming workshops, hackathons and more. Register directly from an event card.
         </p>
-        <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {([
-            ["all", "All"],
-            ["open", "Open for registration"],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className="btn"
-              onClick={() => setFilter(key)}
-              aria-pressed={filter === key}
-              style={{
-                minHeight: 38,
-                padding: "8px 12px",
-                background: filter === key ? "var(--accent-soft)" : "var(--surface)",
-                borderColor: filter === key ? "var(--accent)" : "var(--border)",
-                color: filter === key ? "var(--accent)" : "var(--text-muted)",
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {([
+              ["all", "All"],
+              ["open", "Open for registration"],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className="btn"
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                style={{
+                  minHeight: 38,
+                  padding: "8px 12px",
+                  background: filter === key ? "var(--accent-soft)" : "var(--surface)",
+                  borderColor: filter === key ? "var(--accent)" : "var(--border)",
+                  color: filter === key ? "var(--accent)" : "var(--text-muted)",
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <label style={{ flex: "1 1 220px" }}>
+              <span className="sr-only" style={{ position: "absolute", left: -9999 }}>Search events</span>
+              <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search events..." aria-label="Search events" />
+            </label>
+            <label>
+              <span className="sr-only" style={{ position: "absolute", left: -9999 }}>Filter by type</span>
+              <select className="input" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter by type" style={{ minWidth: 160 }}>
+                <option value="all">All types</option>
+                <option value="workshop">Workshop</option>
+                <option value="hackathon">Hackathon</option>
+                <option value="talk">Talk</option>
+                <option value="meetup">Meetup</option>
+                <option value="competition">Competition</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+          </div>
         </div>
       </section>
 

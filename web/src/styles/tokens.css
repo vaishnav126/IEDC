@@ -76,6 +76,9 @@
   --danger: #C4A5FA;
 }
 
-:root[data-text-size="s"] { --font-scale: 0.9375; }
-:root[data-text-size="m"] { --font-scale: 1; }
-:root[data-text-size="l"] { --font-scale: 1.0625; }
+:root[data-text-size="s"] { --font-scale: 0.875; --root-font-size: 14px; }
+:root[data-text-size="m"] { --font-scale: 1; --root-font-size: 16px; }
+:root[data-text-size="l"] { --font-scale: 1.125; --root-font-size: 18px; }
+html[data-text-size="s"] { font-size: 14px; }
+html[data-text-size="m"] { font-size: 16px; }
+html[data-text-size="l"] { font-size: 18px; }

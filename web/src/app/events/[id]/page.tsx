@@ -1,12 +1,52 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import type { Event } from "../../lib/types";
-import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
-import { StatusBadge } from "../../components/ui/StatusBadge";
-import { EventRegisterButton, type EventWithRegistration } from "../../components/events/EventRegisterButton";
+import type { Event } from "../../../lib/types";
+import { formatDateTime, isRegistrationOpen } from "../../../lib/utils";
+import { StatusBadge } from "../../../components/ui/StatusBadge";
+import { EventRegisterButton, type EventWithRegistration } from "../../../components/events/EventRegisterButton";
+
+function pad2(n: number) { return String(n).padStart(2, "0"); }
+function toIcsDate(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}Z`;
+}
+function escIcs(s: string) { return (s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;"); }
+function downloadEventIcs(event: EventWithRegistration) {
+  const startIso = event.startAt || event.date;
+  const start = toIcsDate(startIso);
+  if (!start) return;
+  const endIso = event.endAt || new Date(new Date(startIso).getTime() + 60 * 60 * 1000).toISOString();
+  const end = toIcsDate(endIso);
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//IEDC TEC CONNECT//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
+    `UID:${escIcs(event.id)}@iedc-tec-connect`,
+    `DTSTAMP:${toIcsDate(new Date().toISOString())}`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
+    `SUMMARY:${escIcs(event.title)}`,
+    `DESCRIPTION:${escIcs(event.description || "")}`,
+    `LOCATION:${escIcs(event.venue || "")}`,
+    "END:VEVENT", "END:VCALENDAR",
+  ].join("\r\n");
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${(event.title || "event").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event"}.ics`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+async function shareEvent(event: EventWithRegistration) {
+  const url = typeof window !== "undefined" ? window.location.href : "";
+  try {
+    if (navigator.share) { await navigator.share({ title: event.title, text: `Check out this IEDC event: ${event.title}`, url }); return; }
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); alert("Event link copied."); return; }
+  } catch { return; }
+  window.prompt("Copy event link:", url);
+}
 
 export default function EventDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -37,9 +77,7 @@ export default function EventDetailsPage() {
     return () => { active = false; };
   }, [id]);
 
-  if (state === "loading") {
-    return <div className="card" style={{ padding: 20 }}><p className="muted">Loading event…</p></div>;
-  }
+  if (state === "loading") return <div className="card" style={{ padding: 20 }}><p className="muted">Loading event...</p></div>;
   if (state === "not_found") {
     return (
       <div className="card" style={{ padding: 20 }}>
@@ -71,7 +109,7 @@ export default function EventDetailsPage() {
             {event.type || "Event"}
           </span>
           <StatusBadge status={open ? "open" : "closed"} />
-          {event.registered ? <span className="status-pill status-open">Registered</span> : null}
+          {event.registered ? <span className="status-pill status-open">{event.registrationStatus === "pending_payment" ? "Payment pending" : "Registered"}</span> : null}
         </div>
         <h1 style={{ margin: "10px 0 8px", fontSize: 30, lineHeight: 1.2 }}>{event.title}</h1>
         <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>{event.description}</p>
@@ -85,12 +123,14 @@ export default function EventDetailsPage() {
           <Info label="Mode" value={event.mode || "Offline"} />
           <Info label="Registration deadline" value={formatDateTime(event.registrationDeadline || event.startAt || event.date)} />
           <Info label="Capacity" value={typeof event.capacity === "number" ? `${event.registeredCount ?? 0} / ${event.capacity} registered` : "Open capacity"} />
-          <Info label="Fee" value={(typeof event.fee === "number" && event.fee > 0) ? `₹${event.fee}` : "Free"} />
+          <Info label="Fee" value={(typeof event.fee === "number" && event.fee > 0) ? `Rs. ${event.fee}` : "Free"} />
           {full && !event.registered ? <Info label="Availability" value="This event is full." /> : null}
         </div>
 
         <div style={{ marginTop: 18, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <EventRegisterButton event={event} onChange={setEvent} />
+          <button type="button" className="btn" onClick={() => downloadEventIcs(event)}>Add to calendar</button>
+          <button type="button" className="btn" onClick={() => void shareEvent(event)}>Share</button>
           <Link href="/events" className="btn">Back to events</Link>
         </div>
         <p className="muted" style={{ margin: "12px 0 0", fontSize: 12, lineHeight: 1.6 }}>

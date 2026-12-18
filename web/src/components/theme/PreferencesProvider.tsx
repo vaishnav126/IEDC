@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
@@ -78,6 +78,12 @@ function resolvedTheme(theme: ThemePreference): "light" | "dark" {
   return "light";
 }
 
+function textSizePx(size: TextSize): string {
+  if (size === "s") return "14px";
+  if (size === "l") return "18px";
+  return "16px";
+}
+
 export function applyPreferences(prefs: AppPreferences) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
@@ -90,6 +96,8 @@ export function applyPreferences(prefs: AppPreferences) {
   root.dataset.colorBlind = prefs.colorBlind ? "true" : "false";
   root.dataset.boldText = prefs.boldText ? "true" : "false";
   root.style.colorScheme = resolved;
+  // Text-size fix: root font-size drives rem scaling app-wide (S=14, M=16, L=18).
+  root.style.fontSize = textSizePx(prefs.textSize);
 }
 
 export function PreferencesProvider({ children }: { children: React.ReactNode }) {

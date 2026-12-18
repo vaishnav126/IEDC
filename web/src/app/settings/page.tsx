@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -347,7 +347,7 @@ export default function SettingsPage() {
           <InfoRow label="College" value={siteConfig.collegeName} />
           <InfoRow label="App version" value={APP_VERSION} />
           <InfoRow label="IEDC contact" value={<a href={`mailto:${CONTACT_EMAIL}`} style={{ color: "var(--accent)" }}>{CONTACT_EMAIL}</a>} />
-          <InfoRow label="Terms & privacy" value={<span className="muted">TODO: add terms &amp; privacy links</span>} />
+          <InfoRow label="Terms & privacy" value={<span style={{ display: "inline-flex", gap: 10, flexWrap: "wrap" }}><Link href="/privacy" style={{ color: "var(--accent)" }}>Privacy</Link><Link href="/terms" style={{ color: "var(--accent)" }}>Terms</Link></span>} />
         </div>
         <div style={{ marginTop: 14, display: "flex", gap: 10, flexWrap: "wrap" }}>
           <button type="button" className="btn" onClick={sendFeedback}>Send feedback</button>
