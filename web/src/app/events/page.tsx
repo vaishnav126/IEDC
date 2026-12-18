@@ -1,0 +1,179 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { EventRegisterButton, type EventWithRegistration } from "../../components/events/EventRegisterButton";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
+
+type LoadState = "loading" | "ready" | "error";
+
+function EventsPageInner() {
+  const searchParams = useSearchParams();
+  const focus = searchParams.get("focus");
+  const [state, setState] = useState<LoadState>("loading");
+  const [events, setEvents] = useState<EventWithRegistration[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "open" | "upcoming">("all");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setState("loading");
+      setError(null);
+      try {
+        const res = await fetch("/api/events?upcoming=true&openFirst=true", { cache: "no-store" });
+        const json = (await res.json().catch(() => ({}))) as { data?: EventWithRegistration[]; error?: { message?: string } };
+        if (!res.ok) throw new Error(json.error?.message || "Failed to load events.");
+        if (!active) return;
+        setEvents(Array.isArray(json.data) ? json.data : []);
+        setState("ready");
+      } catch (e) {
+        if (!active) return;
+        setError(e instanceof Error ? e.message : "Could not load events.");
+        setState("error");
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!focus || state !== "ready") return;
+    const el = document.getElementById(`event-${focus}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focus, state]);
+
+  const visible = useMemo(() => {
+    if (filter === "open") return events.filter((e) => isRegistrationOpen(e));
+    return events;
+  }, [events, filter]);
+
+  function onEventChange(next: EventWithRegistration) {
+    setEvents((prev) => prev.map((e) => (e.id === next.id ? next : e)));
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <section className="card" style={{ padding: 20, background: "linear-gradient(180deg, var(--surface) 0%, var(--bg-soft) 100%)" }}>
+        <p className="muted" style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em" }}>IEDC EVENTS</p>
+        <h1 style={{ margin: "8px 0 6px", fontSize: 30, lineHeight: 1.2 }}>Events</h1>
+        <p className="muted" style={{ margin: 0, maxWidth: 700, lineHeight: 1.7 }}>
+          Upcoming workshops, hackathons and more. Register directly from an event card.
+        </p>
+        <div style={{ marginTop: 14, display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {([
+            ["all", "All"],
+            ["open", "Open for registration"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className="btn"
+              onClick={() => setFilter(key)}
+              aria-pressed={filter === key}
+              style={{
+                minHeight: 38,
+                padding: "8px 12px",
+                background: filter === key ? "var(--accent-soft)" : "var(--surface)",
+                borderColor: filter === key ? "var(--accent)" : "var(--border)",
+                color: filter === key ? "var(--accent)" : "var(--text-muted)",
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {state === "loading" ? (
+        <section className="card" style={{ padding: 16 }}>
+          <div style={{ display: "grid", gap: 10 }}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} style={{ padding: 14, border: "1px solid var(--border)", borderRadius: 12, background: "var(--bg-soft)" }}>
+                <div style={{ height: 12, width: "30%", background: "var(--surface-muted)", borderRadius: 6 }} />
+                <div style={{ height: 16, width: "65%", background: "var(--surface-muted)", borderRadius: 6, marginTop: 10 }} />
+                <div style={{ height: 12, width: "45%", background: "var(--surface-muted)", borderRadius: 6, marginTop: 10 }} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {state === "error" ? (
+        <section className="card" style={{ padding: 20 }} role="alert">
+          <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>Could not load events</h2>
+          <p className="muted" style={{ margin: "0 0 14px" }}>{error}</p>
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+        </section>
+      ) : null}
+
+      {state === "ready" ? (
+        <section style={{ display: "grid", gap: 12 }}>
+          {visible.length === 0 ? (
+            <div className="card" style={{ padding: 24, textAlign: "center" }}>
+              <p style={{ margin: 0, fontWeight: 600 }}>No events found</p>
+              <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>
+                {filter === "open" ? "No events are open for registration right now." : "No upcoming events right now. Check back soon."}
+              </p>
+            </div>
+          ) : (
+            visible.map((event) => {
+              const open = isRegistrationOpen(event);
+              const highlighted = focus === event.id;
+              return (
+                <article
+                  key={event.id}
+                  id={`event-${event.id}`}
+                  className="card"
+                  style={{
+                    padding: 16,
+                    borderColor: highlighted ? "var(--accent)" : "var(--border)",
+                    boxShadow: highlighted ? "0 0 0 1px var(--accent)" : "none",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+                    <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", color: "var(--text-muted)", textTransform: "uppercase" }}>
+                          {(event.type || "event")}
+                        </span>
+                        <StatusBadge status={open ? "open" : "closed"} />
+                      </div>
+                      <h2 style={{ margin: 0, fontSize: 20, lineHeight: 1.3 }}>
+                        <Link href={`/events/${event.id}`}>{event.title}</Link>
+                      </h2>
+                      <p className="muted" style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.6 }}>
+                        {event.description}
+                      </p>
+                      <div className="muted" style={{ marginTop: 10, fontSize: 13, lineHeight: 1.7, display: "grid", gap: 2 }}>
+                        <div>{formatDateTime(event.startAt || event.date)}</div>
+                        <div>{event.venue}{event.mode ? ` · ${event.mode}` : ""}</div>
+                        {typeof event.capacity === "number" ? (
+                          <div>{event.registeredCount ?? 0} / {event.capacity} registered</div>
+                        ) : null}
+                        <div>{(typeof event.fee === "number" && event.fee > 0) ? `Fee: ₹${event.fee}` : "Free"}</div>
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                      <Link href={`/events/${event.id}`} className="btn" style={{ minHeight: 40 }}>Details</Link>
+                      <EventRegisterButton event={event} onChange={onEventChange} />
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export default function EventsPage() {
+  return (
+    <Suspense fallback={<div className="card" style={{ padding: 20 }}><p className="muted">Loading events…</p></div>}>
+      <EventsPageInner />
+    </Suspense>
+  );
+}

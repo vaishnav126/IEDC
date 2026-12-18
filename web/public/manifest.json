@@ -1,0 +1,17 @@
+{
+  "name": "IEDC TEC CONNECT",
+  "short_name": "IEDC TEC",
+  "description": "Official app of the IEDC cell at Thejus Engineering College.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#D9480F",
+  "icons": [
+    {
+      "src": "/icon-placeholder.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

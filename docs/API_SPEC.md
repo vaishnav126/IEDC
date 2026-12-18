@@ -1,0 +1,350 @@
+# API Spec (V1)
+
+This spec defines the minimal backend contracts needed by section agents. It keeps frontend and backend work aligned.
+
+## Conventions
+- Base: same-origin Next.js route handlers (`/api/...`) or equivalent backend.
+- JSON responses: `{ "data": ... }` on success, `{ "error": { "message": "..." } }` on failure.
+- Dates: ISO strings.
+- Auth: session/JWT-based (implementation chosen by T0/T2). Public endpoints marked below.
+
+## Endpoints for Home + Contacts (priority)
+
+### GET `/api/notices` (public)
+Used by: Home preview, Notices page.
+
+Query params:
+- `limit` (number, optional)
+- `pinnedFirst` (`true|false`, optional)
+- `category` (optional)
+
+Response:
+```json
+{ "data": [/* Notice[] */] }
+```
+Notes:
+- Sort: pinned desc, date desc (when `pinnedFirst=true`).
+
+### GET `/api/events` (public)
+Used by: Home preview, Events page.
+
+Query params:
+- `limit` (number, optional)
+- `upcoming` (`true|false`, optional)
+- `open` (`true|false`, optional) — registration open
+- `openFirst` (`true|false`, optional)
+- `type` (optional)
+
+Response:
+```json
+{ "data": [/* Event[] */] }
+```
+Notes:
+- `upcoming=true` means `startAt >= now`.
+- `open=true` means `registrationOpen` and deadline/capacity allow registration.
+
+### GET `/api/contacts` (public)
+Used by: Contacts page, optional footer.
+
+Response:
+```json
+{ "data": [/* Contact[] */] }
+```
+Notes:
+- Sort by group priority (faculty, student_lead, team, general) then `order` asc.
+
+### GET `/api/me/summary` (auth required)
+Used by: Home quick status strip.
+
+Response:
+```json
+{
+  "data": {
+    "upcomingRegistrations": 2,
+    "certificatesAvailable": 1,
+    "userName": "Student Name"
+  }
+}
+```
+If unauthenticated, return `401` (frontend should hide the strip).
+
+## Other planned endpoints (for later section agents)
+
+### Auth/Profile
+- `GET /api/me` (auth)
+- `PATCH /api/me` (auth)
+
+### Events/Registration
+- `GET /api/events/:id` (public)
+- `GET /api/registrations/me?eventId=evt_001` (auth) — check current user's registration for an event
+- `POST /api/registrations` (auth) — body includes `eventId` + form fields
+- `GET /api/my-events` (auth)
+- `PATCH /api/registrations/:id/cancel` (auth)
+
+#### POST `/api/registrations` (detail)
+Request:
+```json
+{
+  "eventId": "evt_001",
+  "name": "Student Name",
+  "email": "student@college.edu",
+  "phone": "9000000000",
+  "rollNo": "BT23CSE000",
+  "department": "CSE",
+  "year": "3",
+  "semester": "S6",
+  "answers": {}
+}
+```
+Server rules:
+- derive `studentId` from session (ignore client value)
+- reject if event missing/closed/deadline passed/full
+- reject duplicate active registration (`studentId + eventId`)
+- return `201` with `{ "data": { "registration": { ... } } }`
+
+### Certificates
+- `GET /api/certificates` (auth)
+
+### Admin (phase 2, admin role required)
+- `POST/PUT/DELETE /api/admin/notices`
+- `POST/PUT/DELETE /api/admin/events`
+- `POST/PUT/DELETE /api/admin/contacts`
+- `POST/PUT/DELETE /api/admin/resources`
+- `POST /api/admin/registrations/:id/attendance`
+- `POST /api/admin/certificates`
+
+## Security / Validation rules
+- Validate required fields on all POST/PATCH endpoints.
+- Prevent duplicate registrations (`studentId + eventId` where status is active).
+- Enforce registration deadline/capacity server-side (not only UI).
+- Students can access only their own registrations/certificates/profile.
+- Admin endpoints require admin role.
+
+## V1 stub strategy
+When DB is not connected, route handlers may return data from `web/src/lib/mock-data.ts` but must keep the same response shape.
+
+## Roles and authorization (phase 2)
+
+### User `post` field
+- Values: `student` (default) | `student_lead` | `faculty_coordinator`.
+- Stored server-side on the user record. Clients cannot set/change it.
+- Only `faculty_coordinator` may change another user's `post` via `PATCH /api/users/:id/post`.
+- `GET/PATCH /api/me` return `post` as **read-only**. Requests that include `post` or `role` are rejected with `403`.
+- Content write permissions: `student_lead` and `faculty_coordinator` (admins). Reads remain public/auth as before.
+
+### PATCH `/api/users/:id/post` (`faculty_coordinator` only)
+Request: `{ "post": "student" | "student_lead" | "faculty_coordinator" }`.
+- Caller's `post` is verified from session server-side; client cannot grant itself this permission.
+- Success `200` `{ "data": User }`; `403` for non-faculty; `404` if user missing.
+
+### Auth helpers/middleware (server-side, `web/src/lib/auth.ts`)
+- `requireAuth(request)`: derives the current user from a verified session (scaffold uses `mockUser`). Returns `401` JSON `{ error: { message } }` when unauthenticated.
+- `requireRole(request, roles)`: extends `requireAuth` and returns `403` when the user's `post` is not in the given list.
+- Dev-only simulation: header `x-iedc-unauthenticated: 1` makes `requireAuth` return `401`. Real implementation must verify a session cookie/JWT and load `post` from the DB.
+
+### Error shape used by new endpoints
+`{ "error": { "message": "..." } }` with proper status codes: `400` validation, `401` unauthenticated, `403` forbidden, `404` not found, `409` conflict, `413` payload too large, `415` unsupported media type.
+
+## Content management endpoints (new)
+
+### Notices
+#### GET `/api/notices` (public, existing)
+Unchanged. Returns `{ data: Notice[] }`. Supports `limit`, `pinnedFirst`, `category`.
+
+#### POST `/api/notices` (admin: `student_lead` | `faculty_coordinator`)
+Request:
+```json
+{ "title": "Notice title", "body": "Notice body", "pinned": false, "createdAt": "2026-06-10T10:00:00+05:30" }
+```
+- Required: `title` (3-160 chars), `body` (1-5000 chars), `pinned` (boolean).
+- Optional: `createdAt` (ISO date/time; defaults to server time).
+- Success: `201` `{ "data": Notice }`.
+
+#### GET `/api/notices/:id` (public)
+Returns `200` `{ "data": Notice }` or `404`.
+
+#### PATCH `/api/notices/:id` (admin)
+Body may include `title`, `body`, `pinned`, `createdAt`. Same validation as POST where provided. Success `200` `{ "data": Notice }`.
+
+#### DELETE `/api/notices/:id` (admin)
+Success `200` `{ "data": { "ok": true } }`; `404` if missing.
+
+Notice schema fields used by these endpoints: `id`, `title`, `body`, `pinned`, `createdAt`; legacy `date`, `category`, `postedBy`, `attachmentUrl` are preserved for existing UIs.
+
+### Events
+#### GET `/api/events` and GET `/api/events/:id` (public, existing + `registered`)
+Unchanged query behavior. Each event in the response additionally includes:
+- `registered: boolean` — whether the current session user has an active registration for that event (`false` for anonymous users).
+
+#### POST `/api/events` (admin: `student_lead` | `faculty_coordinator`)
+Request:
+```json
+{
+  "title": "Design Thinking Workshop",
+  "description": "Hands-on workshop...",
+  "date": "2026-06-15T10:00:00+05:30",
+  "venue": "Main Seminar Hall",
+  "registrationOpen": true,
+  "capacity": 120,
+  "poster": "https://.../poster.png"
+}
+```
+- Required: `title` (3-160), `description` (1-5000), `date` (ISO), `venue` (1-200), `registrationOpen` (boolean).
+- Optional: `capacity` (positive integer), `poster` / `posterUrl` (string URL/path).
+- Success: `201` `{ "data": Event }`.
+
+#### PATCH `/api/events/:id` (admin)
+May update any of the POST fields. `capacity` can be cleared by sending `null`. Success `200` `{ "data": Event }`.
+
+#### DELETE `/api/events/:id` (admin)
+Success `200` `{ "data": { "ok": true } }`; `404` if missing.
+
+Event schema fields used by these endpoints: `id`, `title`, `description`, `date`, `venue`, `registrationOpen`, `capacity?`, `posterUrl?`. Existing fields (`startAt`, `endAt`, `type`, `mode`, `registrationDeadline`, `organizer`, etc.) remain for backward compatibility.
+
+### Event registration (auth required, any logged-in user)
+#### POST `/api/events/:id/register`
+- derives `studentId` from session (never from client).
+- rejects: `404` event missing; `400` registration closed/deadline passed; `409` event full or duplicate active registration.
+- optional body fields may prefill name/email/phone/rollNo/department/year/semester, but identity comes from the session.
+- success: `201` `{ "data": { "registration": Registration, "registered": true } }`.
+
+#### DELETE `/api/events/:id/register`
+- cancels the current user's active registration for the event.
+- `404` if no active registration; success `200` `{ "data": { "ok": true, "registered": false } }`.
+- server-side capacity/deadline/open checks are authoritative; see also legacy `POST /api/registrations`.
+
+### Idea Bin
+#### POST `/api/ideas` (auth required, any logged-in user)
+Request:
+```json
+{ "title": "Idea title", "description": "What problem does it solve and how?" }
+```
+- Required: `title` (3-160), `description` (10-5000).
+- Creates with `status: "new"` and `createdBy` from session.
+- Success: `201` `{ "data": Idea }`.
+
+#### GET `/api/ideas/mine` (auth required)
+Returns `{ "data": Idea[] }` containing only ideas created by the current user.
+
+#### GET `/api/ideas` (admin roles only)
+Returns `{ "data": Idea[] }` for review. Optional `status` query filter: `new|reviewing|accepted|declined`. Non-admins get `403`.
+
+#### GET `/api/ideas/:id` (public stub)
+Returns `{ "data": Idea }` or `404`. Owner-or-admin scoping is a TODO for real auth.
+
+#### PATCH `/api/ideas/:id` (admin roles only)
+Request:
+```json
+{ "status": "reviewing", "reviewNote": "Looks promising; needs a prototype." }
+```
+- `status` required, one of `new|reviewing|accepted|declined`.
+- `reviewNote` optional (max 1000 chars).
+- Success `200` `{ "data": Idea }`; `403` for non-admins; `404` if missing.
+
+Idea schema: `id`, `title`, `description`, `status`, `createdBy`, `createdByName?`, `createdAt`, `updatedAt?`, `reviewNote?`.
+
+### Profile
+#### GET `/api/me` (auth required)
+Returns `{ "data": User }` including `post` (read-only).
+
+#### PATCH `/api/me` (auth required)
+Allowed: `name`, `college`, `semester`, `photoUrl`, `phone`.
+Rejected with `403` if body includes `post`, `role`, or `id`.
+Success `{ "data": User }`. `post` never changes through this endpoint.
+
+#### POST `/api/me/photo` (auth required)
+- `multipart/form-data` with field `photo`.
+- Allowed types: `image/jpeg`, `image/png`, `image/webp`; else `415`.
+- Size: max 2 MB; else `413`. Empty file `400`.
+- Success: `201` `{ "data": { "photoUrl": "..." } }`.
+- TODO(storage): replace data-URL mock with real object storage URL.
+
+## Admin web pages (`web/src/app/admin/*`)
+- `/admin` — landing with links; role-guarded.
+- `/admin/notices` — create/list/pin/delete notices.
+- `/admin/events` — create/list/toggle-registration/delete events.
+- `/admin/ideas` — list ideas and set status.
+- `/admin/users` — view current user and (faculty only) change post via `PATCH /api/users/:id/post` (full user list requires DB endpoint).
+- All pages use `AdminGuard` (client redirect for non-admins: unauthenticated -> `/profile`, non-admin -> `/`). Server APIs independently enforce roles.
+
+## Schema changes / migrations (to apply with real DB)
+
+Sketch: `db/migrations/001_role_based_content.sql`.
+- `users`: add `post` enum (`student`, `student_lead`, `faculty_coordinator`) NOT NULL DEFAULT `student`; add `photo_url` (nullable string). Legacy `role` remains for compatibility.
+- `notices`: add `pinned` boolean NOT NULL DEFAULT false; add `created_at` timestamptz NOT NULL DEFAULT now(); add `updated_at` nullable. Keep `date`/`category`/`posted_by` as nullable legacy fields.
+- `events`: add `date` timestamptz NOT NULL; add `created_at`/`updated_at` nullable; keep `start_at` for backward compatibility during migration. `registration_open` boolean NOT NULL; `capacity` nullable int.
+- `ideas` (new table): `id`, `title`, `description`, `status` enum (`new`, `reviewing`, `accepted`, `declined`), `created_by` user id FK, `created_by_name` nullable, `created_at` timestamptz, `updated_at` nullable, `review_note` nullable.
+- `registrations`: unique constraint on (`student_id`, `event_id`) where `status = 'registered'`; do not silently overwrite cancelled registrations.
+- Backfill: existing users -> `student` unless previously mapped as legacy `admin` -> `faculty_coordinator`; notices/events from seed data should get `created_at` from their legacy `date`/`startAt`.
+
+### Important Notice Banner (Home)
+#### GET /api/important-notice (public)
+Returns the current active important notice, or 
+ull when none is active (client renders nothing).
+`json
+{ "data": { "id": "imp_...", "message": "...", "linkUrl": "/events", "linkLabel": "Read more", "active": true, "startsAt": null, "expiresAt": null, "createdAt": "...", "updatedAt": "..." } }
+`
+Rules: only notices with ctive=true, startsAt <= now (or null), and expiresAt > now (or null) are returned. Expired notices stop showing automatically.
+
+#### GET /api/admin/important-notice (admin: student_lead | aculty_coordinator)
+Lists important notices for management. { "data": ImportantNotice[] }.
+
+#### POST /api/admin/important-notice (admin)
+Create/update an important notice. Body:
+`json
+{ "id?": "imp_...", "message": "string (3-300)", "linkUrl?": "string", "linkLabel?": "string", "active?": true, "startsAt?": "ISO", "expiresAt?": "ISO" }
+`
+If ctive is true, other notices are deactivated (single active banner). Success 201 { "data": ImportantNotice }.
+
+#### DELETE /api/admin/important-notice/:id (admin)
+Deactivates the notice (keeps record). Success 200 { "data": ImportantNotice }, 404 if missing.
+
+### Notification Settings
+#### GET /api/me/notification-settings (auth required)
+Returns per-user notification settings. Defaults are returned when none saved.
+`json
+{ "data": NotificationSettings }
+`
+
+#### PATCH /api/me/notification-settings (auth required)
+Body: full/partial NotificationSettings (merged with defaults, validated). Success 200 { "data": NotificationSettings }.
+When logged out, the client falls back to local storage (iedc_notification_settings_v1); server is source of truth when logged in.
+
+NotificationSettings shape:
+- masterEnabled: boolean
+- per type (
+ewEvents, eventReminders, eventChanges, 
+oticeBoard, certificateReady, ideaStatusUpdates): { push, inApp, sound, vibrate }
+  - eventReminders adds 	iming: "1d" | "1h" | "both"
+  - 
+oticeBoard adds mode: "all" | "pinned_only"
+- quietHours: { enabled, from:"HH:MM", to:"HH:MM" } (silences sound/vibration)
+
+Delivery rules (backend): check master + per-type enabled + noticeBoard pinned-only filter + quiet hours (sound/vibrate silenced). Push delivery is TODO (Web Push/VAPID); in-app delivery is banner-only (no inbox/bell).
+
+### Push subscription (TODO)
+#### POST /api/me/push-subscription (auth required) — TODO
+Store Web Push subscription for the current user/device. Not implemented yet (service worker registered client-side; server send not wired).
+
+### Scheduled jobs
+#### POST /api/jobs/event-reminders (cron/secret-protected) — stub
+Computes due reminders (1 day / 1 hour windows) for users registered to upcoming events and plans deliveries using notification settings + quiet hours.
+- TODO(auth): require Authorization: Bearer .
+- TODO(db): record sent markers to prevent duplicate reminders.
+- TODO(scheduler): invoke every ~15 minutes (Vercel Cron / GitHub Actions / server cron).
+
+### Payments (fee-ready, no gateway)
+- events.fee: number (INR), default 0.   = free.
+- egistrations.status: pending_payment | confirmed | cancelled | registered(legacy). Free event confirms immediately; paid event becomes pending_payment.
+- payments table/record (empty store now): { id, registrationId, amount, currency:"INR", gateway:"none"|"razorpay"|"manual", gatewayReference?, status:"pending"|"paid"|"failed"|"refunded", createdAt, updatedAt? }.
+- No payment gateway integrated. TODO(Razorpay): create order on register, verify webhook, mark registration confirmed on payment success. Never store card details.
+
+## Schema / migration notes (additions for this update)
+- events: add ee integer NOT NULL DEFAULT 0 (INR).
+- egistrations: extend status enum with pending_payment, confirmed (keep egistered for legacy rows).
+- payments (new): id, egistration_id FK, mount int INR, currency text default 'INR', gateway text, gateway_reference text nullable, status enum, timestamps. No card data.
+- important_notices (new): id, message, link_url, link_label, ctive bool, starts_at, expires_at, created_at, updated_at.
+- 
+otification_settings (new): user_id PK/FK, settings jsonb (or normalized columns), updated_at.
+- push_subscriptions (new, TODO): id, user_id, endpoint, keys, created_at.
+- event_reminder_sends (new, TODO): unique marker per (event_id,user_id,window) to prevent duplicate reminders.
