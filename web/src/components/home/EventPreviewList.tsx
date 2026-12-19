@@ -31,7 +31,10 @@ export function EventPreviewList({ events, error, onEventChange }: Props) {
   return (
     <div className="card" style={{ padding: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>Upcoming Events</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span aria-hidden style={{ width: 3, height: 18, borderRadius: 999, background: "var(--accent)", flexShrink: 0 }} />
+          <h2 style={{ margin: 0, fontSize: 18 }}>Upcoming Events</h2>
+        </div>
         <Link href="/events" className="muted" style={{ fontSize: 13, fontWeight: 500 }}>
           View all
         </Link>
@@ -83,8 +86,12 @@ export function EventPreviewList({ events, error, onEventChange }: Props) {
                           fontSize: 11,
                           fontWeight: 700,
                           letterSpacing: "0.04em",
-                          color: "var(--text-muted)",
+                          color: "var(--accent)",
                           textTransform: "uppercase",
+                          padding: "3px 8px",
+                          borderRadius: 999,
+                          background: "var(--accent-soft)",
+                          border: "1px solid color-mix(in srgb, var(--accent) 14%, var(--border))",
                         }}
                       >
                         {typeLabel}

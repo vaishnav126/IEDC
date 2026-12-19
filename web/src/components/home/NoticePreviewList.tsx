@@ -18,7 +18,10 @@ export function NoticePreviewList({ notices, error }: Props) {
   return (
     <div className="card" style={{ padding: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12, gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>Latest Notices</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span aria-hidden style={{ width: 3, height: 18, borderRadius: 999, background: "var(--accent)", flexShrink: 0 }} />
+          <h2 style={{ margin: 0, fontSize: 18 }}>Latest Notices</h2>
+        </div>
         <Link href="/notices" className="muted" style={{ fontSize: 13, fontWeight: 500 }}>
           View all
         </Link>
@@ -30,8 +33,8 @@ export function NoticePreviewList({ notices, error }: Props) {
           style={{
             padding: 14,
             borderRadius: 12,
-            border: "1px solid #F0D6D6",
-            background: "#FFF8F8",
+            border: "1px solid color-mix(in srgb, var(--danger) 30%, var(--border))",
+            background: "color-mix(in srgb, var(--danger) 8%, var(--surface))",
             color: "var(--danger)",
             fontSize: 14,
           }}

@@ -89,8 +89,8 @@ export function BottomTaskbar() {
         left: 0,
         right: 0,
         bottom: 0,
-        borderTop: "1px solid var(--border)",
-        background: "color-mix(in srgb, var(--surface) 94%, transparent)",
+        borderTop: "1px solid var(--surface-tint-border)",
+        background: "color-mix(in srgb, var(--surface-tint) 94%, transparent)",
         backdropFilter: "blur(8px)",
         padding: "8px 10px calc(8px + env(safe-area-inset-bottom))",
         zIndex: 50,
@@ -109,6 +109,7 @@ export function BottomTaskbar() {
         {BOTTOM_NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
           const primary = !!item.primary;
+          const activeTint = active && !primary;
           return (
             <Link
               key={item.key}
@@ -119,9 +120,15 @@ export function BottomTaskbar() {
                 minHeight: 56,
                 minWidth: 0,
                 borderRadius: 14,
-                border: "1px solid " + (primary ? "var(--accent)" : "transparent"),
-                background: primary ? "var(--accent)" : "transparent",
-                color: primary ? "var(--bg)" : active ? "var(--accent)" : "var(--text-muted)",
+                border:
+                  "1px solid " +
+                  (primary
+                    ? "var(--accent)"
+                    : activeTint
+                      ? "color-mix(in srgb, var(--accent) 18%, var(--border))"
+                      : "transparent"),
+                background: primary ? "var(--accent)" : activeTint ? "var(--accent-soft)" : "transparent",
+                color: primary ? "var(--accent-contrast)" : active ? "var(--accent)" : "var(--text-muted)",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
@@ -132,6 +139,7 @@ export function BottomTaskbar() {
                 fontWeight: primary || active ? 600 : 500,
                 lineHeight: 1.1,
                 textAlign: "center",
+                boxShadow: activeTint ? "var(--glow-sm)" : "none",
               }}
             >
               <span
@@ -151,8 +159,8 @@ export function BottomTaskbar() {
                     style={{
                       position: "absolute",
                       bottom: -5,
-                      width: 4,
-                      height: 4,
+                      width: 14,
+                      height: 3,
                       borderRadius: 999,
                       background: "var(--accent)",
                     }}

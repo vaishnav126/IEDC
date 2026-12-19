@@ -16,6 +16,8 @@ export type GameItem = {
   icon: string;
   href: string;
   status: "coming-soon" | "available";
+  daily?: boolean;
+  ready?: boolean;
 };
 
 export type MenuItem = {
@@ -127,28 +129,13 @@ export const MENU_ITEMS: MenuItem[] = [
  * Game Center entries (config-driven, like a hub). Add games here later.
  */
 export const GAME_ITEMS: GameItem[] = [
-  {
-    key: "logic-grid",
-    title: "Logic Grid",
-    description: "Quick logic puzzles to warm up your brain.",
-    icon: "puzzle",
-    href: "/games/logic-grid",
-    status: "coming-soon",
-  },
-  {
-    key: "word-sprint",
-    title: "Word Sprint",
-    description: "Build words against the clock.",
-    icon: "type",
-    href: "/games/word-sprint",
-    status: "coming-soon",
-  },
-  {
-    key: "number-dash",
-    title: "Number Dash",
-    description: "Fast mental math challenges.",
-    icon: "hash",
-    href: "/games/number-dash",
-    status: "coming-soon",
-  },
-];
+  { key: "word-guess", title: "Word Guess", description: "Guess the 5-letter word in 6 tries. New puzzle daily.", icon: "word", href: "/games/word-guess", status: "available", daily: true, ready: true },
+  { key: "mini-sudoku", title: "Mini Sudoku", description: "Fill the 6×6 grid. A fresh daily puzzle.", icon: "sudoku", href: "/games/mini-sudoku", status: "available", daily: true, ready: true },
+  { key: "number-merge", title: "Number Merge", description: "Slide and merge tiles to reach a bigger number.", icon: "merge", href: "/games/number-merge", status: "available", ready: true },
+  { key: "memory-match", title: "Memory Match", description: "Flip cards and find matching pairs.", icon: "memory", href: "/games/memory-match", status: "available", ready: true },
+  { key: "logic-gates", title: "Logic Gates", description: "Flip inputs, light the bulb. Learn gates hands-on.", icon: "circuit", href: "/games/logic-gates", status: "available", ready: true },
+  { key: "tech-quiz", title: "Startup & Tech Quiz", description: "10 quick questions on startups, electronics and tech.", icon: "quiz", href: "/games/tech-quiz", status: "available", ready: true },
+  { key: "logic-grid", title: "Logic Grid", description: "Quick logic puzzles to warm up your brain.", icon: "puzzle", href: "/games/logic-grid", status: "coming-soon" },
+  { key: "word-sprint", title: "Word Sprint", description: "Build words against the clock.", icon: "type", href: "/games/word-sprint", status: "coming-soon" },
+  { key: "number-dash", title: "Number Dash", description: "Fast mental math challenges.", icon: "hash", href: "/games/number-dash", status: "coming-soon" },
+]

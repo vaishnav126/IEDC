@@ -2,6 +2,41 @@
 
 This spec defines the minimal backend contracts needed by section agents. It keeps frontend and backend work aligned.
 
+
+## PROPOSED (frontend-needed, not yet backend-confirmed)
+These are additive frontend needs. Backend collaborator may adjust; frontend calls them via web/src/lib/api.ts with mock fallback.
+
+### GET /api/notices/:id (public)
+Response: { "data": Notice } (404 if missing). Used by /notices/[id].
+
+### GET /api/me/registrations (auth) (alias of /api/registrations/me)
+Response: { "data": [ Registration & { event?: Event } ] } (current user's registrations, optionally with embedded event summary).
+
+### GET /api/me/certificates (auth)
+Response: { "data": [{ "id","eventId","eventTitle","issuedAt","certificateUrl","status" }] }
+
+### POST /api/auth/login (public)
+Body: { "email": string, "password": string }
+Response: { "data": { "user": User, "session?": ... } } (or sets session cookie).
+
+### POST /api/auth/signup (public)
+Body: { "name": string, "email": string, "password": string, "phone?": string }
+Response: { "data": { "user": User } }
+
+### POST /api/auth/forgot-password (public) (optional/future)
+Body: { "email": string } -> { "data": { "ok": true } }
+
+### GET /api/events (existing) - PROPOSED query extension
+- q (string, optional): free-text search over title/description/venue (frontend also filters client-side as fallback).
+- 	ype already exists.
+
+### Admin (PROPOSED, all require admin role)
+- PATCH /api/notices/:id body: partial Notice fields (title/body/category/pinned/attachment) -> { "data": Notice }
+- PATCH /api/events/:id (exists) also accept poster upload via POST /api/events/:id/poster multipart/form-data -> { "data": { "posterUrl": string } } (or accept posterUrl in PATCH)
+- GET /api/admin/events/:id/registrations -> { "data": [{ registration fields + user name/email/phone/college/semester/status }] }
+- POST /api/admin/events/:id/attendance body: { "attendance": [{ "registrationId": string, "status": "present"|"absent"|"pending" }] } -> { "data": { "updated": number } }
+- POST /api/admin/events/:id/certificates/issue body: { "registrationIds?": string[] } (omit = all attended/present) -> { "data": { "issued": number } } (backend generates certificates)
+- GET/POST/PATCH/DELETE /api/contacts and /api/contacts/:id (admin manage). PATCH supports reorder via order.
 ## Conventions
 - Base: same-origin Next.js route handlers (`/api/...`) or equivalent backend.
 - JSON responses: `{ "data": ... }` on success, `{ "error": { "message": "..." } }` on failure.
@@ -248,7 +283,7 @@ Idea schema: `id`, `title`, `description`, `status`, `createdBy`, `createdByName
 Returns `{ "data": User }` including `post` (read-only).
 
 #### PATCH `/api/me` (auth required)
-Allowed: `name`, `college`, `semester`, `photoUrl`, `phone`.
+Allowed: `name`, `college`, `semester`, `photoUrl`, `phone`, `showOnLeaderboard`.
 Rejected with `403` if body includes `post`, `role`, or `id`.
 Success `{ "data": User }`. `post` never changes through this endpoint.
 
@@ -335,16 +370,72 @@ Computes due reminders (1 day / 1 hour windows) for users registered to upcoming
 
 ### Payments (fee-ready, no gateway)
 - events.fee: number (INR), default 0.   = free.
-- egistrations.status: pending_payment | confirmed | cancelled | registered(legacy). Free event confirms immediately; paid event becomes pending_payment.
+- 
+egistrations.status: pending_payment | confirmed | cancelled | registered(legacy). Free event confirms immediately; paid event becomes pending_payment.
 - payments table/record (empty store now): { id, registrationId, amount, currency:"INR", gateway:"none"|"razorpay"|"manual", gatewayReference?, status:"pending"|"paid"|"failed"|"refunded", createdAt, updatedAt? }.
 - No payment gateway integrated. TODO(Razorpay): create order on register, verify webhook, mark registration confirmed on payment success. Never store card details.
 
 ## Schema / migration notes (additions for this update)
 - events: add ee integer NOT NULL DEFAULT 0 (INR).
-- egistrations: extend status enum with pending_payment, confirmed (keep egistered for legacy rows).
-- payments (new): id, egistration_id FK, mount int INR, currency text default 'INR', gateway text, gateway_reference text nullable, status enum, timestamps. No card data.
+- 
+egistrations: extend status enum with pending_payment, confirmed (keep 
+egistered for legacy rows).
+- payments (new): id, 
+egistration_id FK, mount int INR, currency text default 'INR', gateway text, gateway_reference text nullable, status enum, timestamps. No card data.
 - important_notices (new): id, message, link_url, link_label, ctive bool, starts_at, expires_at, created_at, updated_at.
 - 
 otification_settings (new): user_id PK/FK, settings jsonb (or normalized columns), updated_at.
 - push_subscriptions (new, TODO): id, user_id, endpoint, keys, created_at.
 - event_reminder_sends (new, TODO): unique marker per (event_id,user_id,window) to prevent duplicate reminders.
+
+### Games (V1 - implemented, casual/low-stakes)
+
+Games are **local-first** and work signed out. State and stats are stored on-device in `localStorage` key `iedc_games_v1` (versioned). Daily games use an IST date key (`YYYY-MM-DD`, Asia/Kolkata). When signed in, finished results are also submitted to the server (non-blocking; failures are queued locally and retried). After login the client runs a one-time local->server stats sync (`POST /api/games/sync`).
+
+### Privacy / fairness (casual)
+- Leaderboards show **first name + last initial** and **semester** only. No email, phone, photo URL, or internal IDs.
+- Users can opt out via Settings -> Games -> "Show me on leaderboards" (default on). When off, they appear as "Anonymous" but still see their own rank.
+- Anti-cheat is **casual only**: server-side plausibility limits per game, auth required for submission, per-user rate limiting, and one daily submission per user per day (IST). This is not cheat-proof; scores should not be treated as high-stakes.
+
+### Endpoints
+
+- `GET /api/games/config` (public)
+  - Response: `{ "data": [{ "gameId": string, "enabled": boolean, "updatedAt": string }] }`
+
+- `GET /api/games/stats` (auth required)
+  - Response: `{ "data": [<GameStatsRow>...] }` (current user's per-game stats)
+
+- `POST /api/games/sync` (auth required, rate-limited 20/min per user with `X-RateLimit-*` headers)
+  - Body: `{ "stats": [{ "gameId": string, "played"?: number, "wins"?: number, "bestScore"?: number, "bestTimeMs"?: number, "currentStreak"?: number, "bestStreak"?: number, "lastPlayedDate"?: string, "lastWinDate"?: string }] }`
+  - Merges local device stats into server stats. **Idempotent merge**: server keeps max/best values and longest streaks (server-wins on conflicts by max). Max 50 items.
+  - Response: `{ "data": { "merged": [<GameStatsRow>...] } }`
+
+- `POST /api/games/:id/score` (auth required, rate-limited 60/min per user with `X-RateLimit-*` headers)
+  - Body: `{ "score"?: number, "timeMs"?: number, "won"?: boolean, "moves"?: number, "attempts"?: number, "level"?: number, "mode"?: string, "size"?: string, "dailyDateKey"?: "YYYY-MM-DD" }`
+  - Validates per-game plausibility limits. For daily games (`word-guess`, `mini-sudoku`) `dailyDateKey` is required, must equal today's IST date (future/stale rejected), and only **one submission per user per day** is accepted (unique constraint; duplicates return saved=false/duplicateDaily=true).
+  - Response `201`: `{ "data": { "ok": true, "saved": boolean, "duplicateDaily": boolean, "stats": <GameStatsRow> } }`
+  - Errors: `400` invalid/implausible, `401` unauth, `403` game disabled, `404` unknown game, `429` rate-limited.
+
+- `GET /api/games/:id/leaderboard?period=daily|weekly|alltime&limit=20&offset=0` (public; auth optional to compute "me")
+  - Returns paginated entries for the period (default `alltime`, limit max 50, offset >= 0). `daily` = today's IST date key. `weekly` = current IST Mon-Sun week.
+  - Best result per user per period (ties broken by earlier `createdAt`). Response is privacy-safe.
+  - Response: `{ "data": { "gameId": string, "period": "daily"|"weekly"|"alltime", "total": number, "offset": number, "hasMore": boolean, "entries": [{ "rank", "name", "semester"?, "score"?, "timeMs"?, "moves"?, "attempts"?, "level"?, "dateKey"?, "isMe"? }], "me"?: <same shape>|null } }`
+  - Cached server-side for ~30s per game+period+IST day (shared across limit/offset pages).
+
+### Admin endpoints (admin role required)
+
+- `GET /api/admin/games` - list game configs.
+- `PATCH /api/admin/games` - body `{ "gameId": string, "enabled": boolean }` enable/disable a known game (`404` for unknown `gameId`).
+- `GET /api/admin/games/:id/scores?limit=50` - recent scores for moderation.
+- `DELETE /api/admin/games/:id/scores/:scoreId` - delete a bad score record.
+- `POST /api/admin/games/:id/leaderboard/reset` - body `{ "confirm": "RESET" }` (required) deletes all scores + stats for the game.
+
+### Profile setting (privacy)
+- `PATCH /api/me` accepts `showOnLeaderboard` (boolean). Default `true`. Stored on the user profile.
+
+### V1 game ids
+`word-guess`, `mini-sudoku`, `number-merge`, `memory-match`, `logic-gates`, `tech-quiz`. Reserved (not built): `logic-grid`, `word-sprint`, `number-dash`.
+
+### Data layer / schema
+- Repo interface: `web/src/lib/repos/games.ts` (in-memory singleton; swap to DB by implementing the same interface).
+- SQL schema (source of truth for real DB): `docs/db/games.sql` (tables: `game_config`, `game_scores`, `game_stats`; indexes; unique daily constraint; `users.show_on_leaderboard`).

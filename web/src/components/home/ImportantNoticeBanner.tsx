@@ -9,7 +9,9 @@ export function ImportantNoticeBanner({ notice }: { notice: { message: string; l
       style={{
         padding: "12px 14px",
         background: "var(--accent-soft)",
-        borderColor: "color-mix(in srgb, var(--accent) 28%, var(--border))",
+        borderColor: "color-mix(in srgb, var(--accent) 35%, var(--border))",
+        borderLeft: "3px solid var(--accent)",
+        boxShadow: "inset 3px 0 12px -6px var(--glow-color)",
         display: "flex",
         gap: 12,
         alignItems: "flex-start",

@@ -132,7 +132,7 @@ export function TopBar({ userName }: TopBarProps) {
   const menuId = "topbar-menu";
 
   return (
-    <header className="card" style={{ padding: "14px 16px", marginBottom: 16, position: "relative", zIndex: 40 }}>
+    <header className="card" style={{ padding: "14px 16px", marginBottom: 16, position: "relative", zIndex: 40, background: "var(--surface-tint)", borderColor: "var(--surface-tint-border)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <div
@@ -182,11 +182,12 @@ export function TopBar({ userName }: TopBarProps) {
               style={{
                 width: 40,
                 height: 40,
-                background: menuOpen ? "var(--surface-muted)" : "var(--surface)",
+                background: menuOpen ? "var(--accent-soft)" : "var(--surface)",
                 display: "grid",
                 placeItems: "center",
                 cursor: "pointer",
-                color: "var(--text)",
+                color: menuOpen ? "var(--accent)" : "var(--text)",
+                borderColor: menuOpen ? "color-mix(in srgb, var(--accent) 20%, var(--border))" : "var(--border)",
               }}
             >
               <MenuIcon open={menuOpen} />
@@ -205,7 +206,7 @@ export function TopBar({ userName }: TopBarProps) {
                   background: "var(--surface)",
                   border: "1px solid var(--border)",
                   borderRadius: 14,
-                  boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
+                  boxShadow: "var(--shadow-card)",
                   padding: 6,
                 }}
               >
@@ -225,7 +226,7 @@ export function TopBar({ userName }: TopBarProps) {
                         onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-soft)")}
                         onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                       >
-                        <MenuItemIcon icon={icon} />
+                        <span style={menuIconChipStyle} aria-hidden="true"><MenuItemIcon icon={icon} /></span>
                         <span>{authChecked ? label : "Sign in / out"}</span>
                       </button>
                     );
@@ -241,7 +242,7 @@ export function TopBar({ userName }: TopBarProps) {
                       onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-soft)")}
                       onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                     >
-                      <MenuItemIcon icon={icon} />
+                      <span style={menuIconChipStyle} aria-hidden="true"><MenuItemIcon icon={icon} /></span>
                       <span>{label}</span>
                     </Link>
                   );
@@ -268,6 +269,19 @@ const menuItemStyle: CSSProperties = {
   fontSize: 14,
   textAlign: "left",
   cursor: "pointer",
+};
+
+const menuIconChipStyle: CSSProperties = {
+  width: 30,
+  height: 30,
+  borderRadius: 9,
+  background: "var(--accent-soft)",
+  border: "1px solid color-mix(in srgb, var(--accent) 14%, var(--border))",
+  color: "var(--accent)",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flexShrink: 0,
 };
 
 function MenuIcon({ open }: { open: boolean }) {

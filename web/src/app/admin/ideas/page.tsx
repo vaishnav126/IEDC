@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -60,7 +60,7 @@ export default function AdminIdeasPage() {
           <div key={idea.id} className="card" style={{ padding: 14 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 6 }}>
               <strong style={{ flex: 1 }}>{idea.title}</strong>
-              <span style={{ fontSize: 12, background: "#F1F3F5", padding: "3px 8px", borderRadius: 8 }}>{idea.status}</span>
+              <span style={{ fontSize: 12, background: "var(--surface-muted)", padding: "3px 8px", borderRadius: 8 }}>{idea.status}</span>
             </div>
             <p style={{ margin: "6px 0" }}>{idea.description}</p>
             {idea.reviewNote ? <p className="muted" style={{ margin: "6px 0" }}>Note: {idea.reviewNote}</p> : null}

@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { gamesRepo } from "../../../../lib/repos/games";
+import { validGameId } from "../../../../lib/games/rules";
+
+/** GET /api/admin/games (admin) */
+export async function GET(request: Request) {
+  const auth = await requireRole(request, ADMIN_POSTS);
+  if (!auth.ok) return auth.response;
+  return NextResponse.json({ data: gamesRepo.listConfigs() });
+}
+
+/** PATCH /api/admin/games (admin) body: { gameId, enabled } */
+export async function PATCH(request: Request) {
+  const auth = await requireRole(request, ADMIN_POSTS);
+  if (!auth.ok) return auth.response;
+  const body = (await request.json().catch(() => null)) as { gameId?: string; enabled?: boolean } | null;
+  if (!body || typeof body.gameId !== "string" || typeof body.enabled !== "boolean") {
+    return jsonError("Body must include gameId (string) and enabled (boolean).", 400);
+  }
+  if (!validGameId(body.gameId)) {
+    return jsonError("Unknown game.", 404);
+  }
+  const saved = gamesRepo.setConfig(body.gameId, body.enabled);
+  return NextResponse.json({ data: saved });
+}

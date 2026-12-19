@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login } from "../../lib/api";
+import { syncLocalGamesToServer } from "../../lib/games-client";
 
 function LoginInner() {
   const router = useRouter();
@@ -23,6 +24,8 @@ function LoginInner() {
     const res = await login({ email: email.trim(), password });
     setBusy(false);
     if (res.error) { setError(res.error.message); return; }
+    // One-time sync of local game stats after login (best-effort, non-blocking).
+    void syncLocalGamesToServer();
     router.push(next);
     router.refresh();
   }

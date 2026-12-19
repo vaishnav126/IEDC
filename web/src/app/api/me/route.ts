@@ -2,6 +2,7 @@
 import { jsonError, requireAuth } from "../../../lib/auth";
 import { optionalString } from "../../../lib/validate";
 import { isValidIndianMobile } from "../../../lib/utils";
+import { rememberGamesUser } from "../../../lib/repos/games";
 
 /**
  * GET /api/me (auth required)
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
 
 /**
  * PATCH /api/me (auth required)
- * Allowed: name, college, semester, photoUrl, phone.
+ * Allowed: name, college, semester, photoUrl, phone, showOnLeaderboard.
  * Email is read-only (comes from account sign-in).
  * NOT allowed: post/role/id/email.
  */
@@ -47,6 +48,7 @@ export async function PATCH(request: Request) {
   if (phone.value && !isValidIndianMobile(phone.value)) {
     return jsonError("Enter a valid Indian mobile number (10 digits, optional +91).", 400);
   }
+  const showOnLeaderboard = body.showOnLeaderboard;
 
   // TODO(DB): persist. Never update post/role/email from client input.
   if (name.value !== undefined) {
@@ -60,6 +62,10 @@ export async function PATCH(request: Request) {
     auth.user.avatarUrl = photoUrl.value;
   }
   if (phone.value !== undefined) auth.user.phone = phone.value;
+  if (typeof showOnLeaderboard === "boolean") (auth.user as any).showOnLeaderboard = showOnLeaderboard;
+
+  // Keep leaderboard privacy/display cache in sync immediately.
+  rememberGamesUser(auth.user);
 
   return NextResponse.json({ data: auth.user });
 }

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -111,7 +111,7 @@ export default function AdminNoticesPage() {
           <div key={n.id} className="card" style={{ padding: 14 }}>
             <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
               <div style={{ flex: 1 }}>
-                <strong>{n.title}</strong> {n.pinned ? <span style={{ fontSize: 11, background: "#F1F3F5", padding: "2px 6px", borderRadius: 8 }}>Pinned</span> : null}
+                <strong>{n.title}</strong> {n.pinned ? <span style={{ fontSize: 11, background: "var(--surface-muted)", padding: "2px 6px", borderRadius: 8 }}>Pinned</span> : null}
                 <p style={{ margin: "6px 0", whiteSpace: "pre-wrap" }}>{n.body}</p>
                 <small className="muted">{n.createdAt || n.date}</small>
               </div>

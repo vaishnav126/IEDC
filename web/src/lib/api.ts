@@ -191,4 +191,32 @@ export async function listContacts(): Promise<ApiResult<Contact[]>> {
   return res;
 }
 
+// ---------------- Games ----------------
+// Real endpoints (see docs/API_SPEC.md). Server validates, rate-limits, and stores scores.
+export type GameScorePayload = { score?: number; timeMs?: number; won?: boolean; moves?: number; attempts?: number; level?: number; mode?: string; size?: string; dailyDateKey?: string; meta?: Record<string, unknown> };
+export type GameLeaderboardEntry = { rank: number; name: string; semester?: string; score?: number | null; timeMs?: number | null; moves?: number | null; attempts?: number | null; level?: number | null; dateKey?: string | null; isMe?: boolean };
+export type GameLeaderboardResponse = { entries: GameLeaderboardEntry[]; me?: GameLeaderboardEntry | null; period: "daily"|"weekly"|"alltime"; gameId: string; total?: number; offset?: number; hasMore?: boolean };
+
+export async function submitGameScore(gameId: string, payload: GameScorePayload): Promise<ApiResult<{ ok: true; saved?: boolean; duplicateDaily?: boolean }>> {
+  const res = await request<{ ok: true; saved?: boolean; duplicateDaily?: boolean }>(`/api/games/${encodeURIComponent(gameId)}/score`, { method: "POST", body: JSON.stringify(payload) });
+  if (res.data) return res;
+  return res;
+}
+
+export async function getGameLeaderboard(gameId: string, period: "daily"|"weekly"|"alltime" = "alltime", limit = 20, offset = 0): Promise<ApiResult<GameLeaderboardResponse>> {
+  const qs = new URLSearchParams({ period, limit: String(limit) });
+  if (offset > 0) qs.set("offset", String(offset));
+  const res = await request<GameLeaderboardResponse>(`/api/games/${encodeURIComponent(gameId)}/leaderboard?${qs}`);
+  if (res.data) return res;
+  return res;
+}
+
+export async function getMyGameStats(): Promise<ApiResult<any[]>> {
+  return request<any[]>("/api/games/stats");
+}
+
+export async function syncMyGameStats(stats: any[]): Promise<ApiResult<{ merged: any[] }>> {
+  return request<{ merged: any[] }>("/api/games/sync", { method: "POST", body: JSON.stringify({ stats }) });
+}
+
 export const apiConfig = { BASE, USE_MOCKS };

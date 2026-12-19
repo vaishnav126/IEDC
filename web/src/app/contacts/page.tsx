@@ -238,8 +238,8 @@ function SkeletonBlock({
         width,
         height,
         borderRadius: radius,
-        background: "linear-gradient(90deg, #f1f3f5 25%, #f7f8fa 37%, #f1f3f5 63%)",
-        border: "1px solid #eceff2",
+        background: "linear-gradient(90deg, var(--surface-muted) 25%, var(--bg-soft) 37%, var(--surface-muted) 63%)",
+        border: "1px solid var(--border)",
         ...style,
       }}
     />

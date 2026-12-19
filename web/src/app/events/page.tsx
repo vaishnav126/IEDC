@@ -161,7 +161,7 @@ function EventsPageInner() {
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
                     <div style={{ minWidth: 0, flex: "1 1 240px" }}>
                       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", color: "var(--text-muted)", textTransform: "uppercase" }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", color: "var(--accent)", textTransform: "uppercase", padding: "3px 8px", borderRadius: 999, background: "var(--accent-soft)", border: "1px solid color-mix(in srgb, var(--accent) 14%, var(--border))" }}>
                           {(event.type || "event")}
                         </span>
                         <StatusBadge status={open ? "open" : "closed"} />

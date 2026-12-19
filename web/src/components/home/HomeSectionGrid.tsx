@@ -17,10 +17,22 @@ export function HomeSectionGrid() {
   return (
     <section aria-labelledby="all-sections-heading">
       <div style={{ marginBottom: 12 }}>
-        <h2 id="all-sections-heading" style={{ margin: 0, fontSize: 20 }}>
-          All Sections
-        </h2>
-        <p className="muted" style={{ margin: "4px 0 0", fontSize: 13 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span
+            aria-hidden
+            style={{
+              width: 4,
+              height: 22,
+              borderRadius: 999,
+              background: "var(--accent)",
+              flexShrink: 0,
+            }}
+          />
+          <h2 id="all-sections-heading" style={{ margin: 0, fontSize: 20 }}>
+            All Sections
+          </h2>
+        </div>
+        <p className="muted" style={{ margin: "6px 0 0 14px", fontSize: 13 }}>
           Everything you need from the IEDC cell.
         </p>
       </div>
@@ -51,12 +63,13 @@ export function HomeSectionGrid() {
                 width: 40,
                 height: 40,
                 borderRadius: 12,
-                background: "var(--surface-muted)",
-                border: "1px solid var(--border)",
+                background: "var(--accent-soft)",
+                border: "1px solid color-mix(in srgb, var(--accent) 18%, var(--border))",
                 display: "grid",
                 placeItems: "center",
                 fontSize: 18,
                 flexShrink: 0,
+                color: "var(--accent)",
               }}
             >
               {ICONS[item.icon] ?? "•"}

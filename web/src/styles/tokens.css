@@ -1,23 +1,52 @@
-:root {
-  /* IEDC TEC CONNECT theme tokens (light). Accent is defined ONCE here. */
-  --bg: #FFFFFF;
-  --bg-soft: #F7F8FA;
-  --surface: #FFFFFF;
-  --surface-muted: #F2F4F7;
-  --border: #E6E8EB;
-  --border-strong: #D7DBE0;
-  --text: #1F2933;
-  --text-muted: #6B7280;
+﻿:root {
+  /* IEDC TEC CONNECT - Ember Glow theme tokens (light). Accent is defined ONCE here. */
+  /* Ember scale (derived from accent #C23F0C — slightly darkened from #D9480F for WCAG AA >= 4.5:1 on white, bg-soft, accent-soft, and surface-muted) */
+  --ember-50: #FFF7F3;
+  --ember-100: #FFF0E8;
+  --ember-200: #FFDCCB;
+  --ember-300: #FFBE9D;
+  --ember-400: #F07A45;
+  --ember-500: #C23F0C; /* brand accent */
+  --ember-600: #A93609;
+  --ember-700: #8A2C08;
+  --ember-800: #642107;
+  --ember-900: #3D1608;
 
-  /* Brand accent (ember orange). Change this value to rebrand the whole app. */
-  --accent: #D9480F;
-  --accent-soft: #FDEFE8;
+  --bg: #FFFFFF;
+  --bg-soft: #FAF7F5;
+  --surface: #FFFFFF;
+  --surface-muted: #F3EEEA;
+  --border: #E7DED8;
+  --border-strong: #D4C8C0;
+  --text: #1F1A17;
+  --text-muted: #6B605A;
+
+  /* Brand accent. Change --accent (and --ember-500) to rebrand the whole app. */
+  --accent: var(--ember-500);
+  --accent-hover: var(--ember-600);
+  --accent-soft: var(--ember-100);
   --accent-contrast: #FFFFFF;
 
   --success: #2E7D5B;
-  --warning: #C89B3C;
-  --danger: #D96C6C;
-  --focus: #D9480F;
+  --warning: #B7791F;
+  --danger: #C84B4B;
+  --focus: var(--accent);
+
+  /* Glow (subtle, signature) - derived from --accent so changing --ember-500 updates everything */
+  --glow-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  --glow-sm: 0 2px 10px color-mix(in srgb, var(--accent) 10%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent);
+  --glow-md: 0 6px 22px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 8%, transparent);
+  --gradient-hero: linear-gradient(180deg, var(--bg-wash-hero) 0%, transparent 100%);
+
+  /* Background wash (top-of-page ember tint, fades out). Applied once at app shell. */
+  --bg-wash: color-mix(in srgb, var(--accent) 9%, transparent);
+  --bg-wash-hero: color-mix(in srgb, var(--accent) 16%, transparent);
+  --surface-tint: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  --surface-tint-border: color-mix(in srgb, var(--accent) 14%, var(--border));
+
+  /* Neutral elevation shadows */
+  --shadow-card: 0 10px 24px rgba(31, 26, 23, 0.08);
+  --shadow-thumb: 0 1px 2px rgba(31, 26, 23, 0.25);
 
   --radius-card: 16px;
   --radius-control: 12px;
@@ -30,41 +59,91 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #111418;
-  --bg-soft: #181D23;
-  --surface: #1A1F26;
-  --surface-muted: #232A33;
-  --border: #343D48;
-  --border-strong: #46515E;
-  --text: #EEF2F6;
-  --text-muted: #B4BFCA;
+  --ember-50: #2A1C16;
+  --ember-100: #3A2318;
+  --ember-200: #5A3221;
+  --ember-300: #8A4528;
+  --ember-400: #E06A3A;
+  --ember-500: #FF6B2C; /* brand accent (dark) */
+  --ember-600: #FF8250;
+  --ember-700: #FF9A73;
+  --ember-800: #FFC0A8;
+  --ember-900: #FFE3D8;
 
-  /* Accent stays brand-consistent in dark mode (slightly lighter for contrast). */
-  --accent: #F06A24;
-  --accent-soft: #3A2218;
-  --accent-contrast: #111418;
+  --bg: #141110;
+  --bg-soft: #1B1715;
+  --surface: #221D1A;
+  --surface-muted: #2B2521;
+  --border: #3A322D;
+  --border-strong: #4A403A;
+  --text: #F5EEE9;
+  --text-muted: #B3A69E;
+
+  --accent: var(--ember-500);
+  --accent-hover: var(--ember-600);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  /* Dark text on bright ember for AA contrast (white on #FF6B2C fails ~2.84:1; #1A120E is ~6.5:1). */
+  --accent-contrast: #1A120E;
 
   --success: #5EC2A8;
   --warning: #E0BE6A;
   --danger: #F08A8A;
-  --focus: #F06A24;
+  --focus: var(--accent);
+
+  --glow-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  --glow-sm: 0 2px 12px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
+  --glow-md: 0 8px 28px color-mix(in srgb, var(--accent) 24%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+  --gradient-hero: linear-gradient(180deg, var(--bg-wash-hero) 0%, transparent 100%);
+
+  /* Background wash (top-of-page ember tint, fades out). Applied once at app shell. */
+  --bg-wash: color-mix(in srgb, var(--accent) 13%, transparent);
+  --bg-wash-hero: color-mix(in srgb, var(--accent) 16%, transparent);
+  --surface-tint: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  --surface-tint-border: color-mix(in srgb, var(--accent) 20%, var(--border));
+
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --shadow-thumb: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 :root[data-high-contrast="true"] {
-  --border: #9AA3AE;
-  --border-strong: #6F7B88;
-  --text-muted: #4B5563;
-  --text: #111827;
+  --border: #8A7F78;
+  --border-strong: #5C534D;
+  --text-muted: #3F3834;
+  --text: #141110;
+  --bg-soft: #F6F2EF;
+  --accent-soft: #F3EEEA;
+  --glow-color: transparent;
+  --glow-sm: none;
+  --glow-md: none;
+  --gradient-hero: none;
+  --bg-wash: transparent;
+  --bg-wash-hero: transparent;
+  --surface-tint: var(--surface);
+  --surface-tint-border: var(--border-strong);
+  --shadow-card: none;
+  --shadow-thumb: none;
 }
 :root[data-theme="dark"][data-high-contrast="true"] {
-  --border: #8A96A5;
-  --border-strong: #AAB4C0;
-  --text-muted: #D5DDE6;
-  --text: #F8FAFC;
-  --bg-soft: #14181D;
+  --border: #8A807A;
+  --border-strong: #B8ADA6;
+  --text-muted: #E3DAD4;
+  --text: #FFF9F5;
+  --bg-soft: #141110;
+  --accent-contrast: #141110;
+  --accent-soft: #2B2521;
+  --glow-color: transparent;
+  --glow-sm: none;
+  --glow-md: none;
+  --gradient-hero: none;
+  --bg-wash: transparent;
+  --bg-wash-hero: transparent;
+  --surface-tint: var(--surface);
+  --surface-tint-border: var(--border-strong);
+  --shadow-card: none;
+  --shadow-thumb: none;
 }
 
-/* Colour-blind-friendly status palette (blue/orange/purple). */
+/* Colour-blind-friendly status palette (blue/orange/purple). Ember is NOT used for status. */
 :root[data-color-blind="true"] {
   --success: #1D73A8;
   --warning: #B45309;

@@ -112,7 +112,7 @@ export function ContactActions({
               style={{
                 padding: "9px 12px",
                 fontSize: 13,
-                background: isCopied ? "#EDF6F2" : "var(--surface)",
+                background: isCopied ? "color-mix(in srgb, var(--success) 12%, var(--surface))" : "var(--surface)",
                 color: isCopied ? "var(--success)" : "var(--text-muted)",
                 minHeight: 40,
                 display: "inline-flex",

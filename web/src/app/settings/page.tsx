@@ -61,6 +61,48 @@ export default function SettingsPage() {
   const [notifLoaded, setNotifLoaded] = useState(false);
   const [notifSaving, setNotifSaving] = useState(false);
 
+  // Games privacy (leaderboard visibility) - stored with profile when signed in.
+  const [showOnLeaderboard, setShowOnLeaderboard] = useState(true);
+  const [gamesPrefLoaded, setGamesPrefLoaded] = useState(false);
+
+  // Load games leaderboard preference (profile) when signed in.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/me", { cache: "no-store" });
+        if (!active) return;
+        if (res.ok) {
+          const json = await res.json();
+          const v = json?.data?.showOnLeaderboard;
+          setShowOnLeaderboard(typeof v === "boolean" ? v : true);
+        } else {
+          // signed out: keep local preference
+          const local = localStorage.getItem("iedc_show_on_leaderboard");
+          if (local === "0") setShowOnLeaderboard(false);
+        }
+      } catch {
+        const local = localStorage.getItem("iedc_show_on_leaderboard");
+        if (local === "0") setShowOnLeaderboard(false);
+      } finally {
+        if (active) setGamesPrefLoaded(true);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  async function updateShowOnLeaderboard(v: boolean) {
+    setShowOnLeaderboard(v);
+    try { localStorage.setItem("iedc_show_on_leaderboard", v ? "1" : "0"); } catch {}
+    try {
+      const res = await fetch("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ showOnLeaderboard: v }) });
+      if (res.ok) showToast(v ? "You will appear on leaderboards." : "You will appear as Anonymous on leaderboards.", "success");
+      // 401 means signed out - local pref saved is fine
+    } catch {
+      // local saved
+    }
+  }
+
   // Load notification settings: server when logged in, else local storage.
   useEffect(() => {
     let active = true;
@@ -299,6 +341,18 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      {/* Games */}
+      <section className="card" style={{ padding: 18 }}>
+        <h2 style={sectionTitle}>Games</h2>
+        <p style={sectionHint}>Control how you appear in game leaderboards.</p>
+        <div style={rows}>
+          <Row label="Show me on leaderboards" hint={'When off, your name appears as "Anonymous" on leaderboards. You can still play and see your own rank.'}>
+            <Toggle checked={showOnLeaderboard} onChange={(v) => void updateShowOnLeaderboard(v)} label="Show me on leaderboards" />
+          </Row>
+        </div>
+        {!gamesPrefLoaded ? <p className="muted" style={{ margin: "8px 0 0", fontSize: 12 }}>Loading preference...</p> : null}
+      </section>
+
       {/* Account */}
       <section className="card" style={{ padding: 18 }}>
         <h2 style={sectionTitle}>Account</h2>
@@ -397,7 +451,7 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)}
       style={{ width: 48, height: 28, borderRadius: 999, border: "1px solid " + (checked ? "var(--accent)" : "var(--border-strong)"), background: checked ? "var(--accent)" : "var(--surface-muted)", padding: 2, display: "inline-flex", alignItems: "center", justifyContent: checked ? "flex-end" : "flex-start", cursor: "pointer", flexShrink: 0 }}>
-      <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 999, background: "var(--bg)", boxShadow: "0 1px 2px rgba(0,0,0,0.25)" }} />
+      <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 999, background: "var(--bg)", boxShadow: "var(--shadow-thumb)" }} />
     </button>
   );
 }

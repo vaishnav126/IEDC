@@ -44,11 +44,15 @@ button {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--glow-color);
 }
 
 .app-main {
   min-height: 100vh;
-  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 100%);
+  /* Neutral base + soft ember wash at top only (fades out by ~240px). */
+  background:
+    linear-gradient(180deg, var(--bg-wash) 0px, transparent 240px),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-soft) 100%);
   padding: 16px 16px calc(var(--bottom-bar-height) + 24px);
 }
 
@@ -61,6 +65,14 @@ button {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+.card-interactive:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  box-shadow: var(--glow-sm);
+}
+.card-interactive:active {
+  box-shadow: var(--glow-sm);
 }
 
 .muted {
@@ -80,13 +92,24 @@ button {
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease, filter 180ms ease;
 }
-.btn:hover:not(:disabled) { filter: brightness(0.98); }
+.btn:hover:not(:disabled) { filter: brightness(0.99); }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .btn-primary {
   background: var(--accent);
   color: var(--accent-contrast);
   border-color: var(--accent);
+}
+.btn-primary:hover:not(:disabled),
+.btn-primary:active:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: var(--glow-sm);
+  filter: none;
+}
+.btn-primary:focus-visible:not(:disabled) {
+  box-shadow: 0 0 0 4px var(--glow-color), var(--glow-sm);
 }
 .btn-ghost {
   background: transparent;
@@ -96,6 +119,7 @@ button {
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
 }
+a.accent-link, .accent-link { color: var(--accent); }
 
 .input, .select, .textarea {
   width: 100%;
@@ -145,7 +169,7 @@ button {
 }
 .status-open { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
 .status-closed { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
-.status-neutral { background: var(--accent-soft); color: var(--accent); }
+.status-neutral { background: var(--surface-muted); color: var(--text-muted); }
 .status-warn { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
 
 .toast-viewport {
@@ -163,7 +187,7 @@ button {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 10px 24px rgba(0,0,0,0.08);
+  box-shadow: var(--shadow-card);
   font-size: 14px;
   line-height: 1.45;
 }
@@ -185,5 +209,22 @@ button {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+:root[data-high-contrast="true"] .app-main {
+  background: var(--bg);
+}
+:root[data-high-contrast="true"] .card {
+  background-image: none !important;
+}
+:root[data-high-contrast="true"] .card-interactive:hover,
+:root[data-high-contrast="true"] .card-interactive:active,
+:root[data-high-contrast="true"] .btn-primary:hover:not(:disabled),
+:root[data-high-contrast="true"] .btn-primary:active:not(:disabled) {
+  box-shadow: none;
+}
+:root[data-high-contrast="true"] :focus-visible,
+:root[data-high-contrast="true"] .btn-primary:focus-visible:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 5px var(--focus);
 }
 

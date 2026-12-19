@@ -22,6 +22,7 @@ export default function AdminHomePage() {
         <Link className="card" style={{ padding: 16 }} href="/admin/notices">Manage Notices</Link>
         <Link className="card" style={{ padding: 16 }} href="/admin/events">Manage Events</Link>
         <Link className="card" style={{ padding: 16 }} href="/admin/ideas">Review Ideas</Link>
+        <Link className="card" style={{ padding: 16 }} href="/admin/games">Manage Games</Link>
         <Link className="card" style={{ padding: 16 }} href="/admin/users">Manage Roles</Link>
       </div>
     </AdminGuard>

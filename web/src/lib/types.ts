@@ -16,6 +16,8 @@ export interface User {
   role: Role;
   /** Content/authority role. Default: student. Only changeable by faculty_coordinator. */
   post: Post;
+  /** Leaderboard visibility. Default true. When false, shown as Anonymous. */
+  showOnLeaderboard?: boolean;
   createdAt: string; // ISO
 }
 

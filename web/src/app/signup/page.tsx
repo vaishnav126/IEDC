@@ -28,6 +28,7 @@ function SignupInner() {
     const res = await signup({ name: name.trim(), email: email.trim(), password, phone: cleanPhone || undefined });
     setBusy(false);
     if (res.error) { setError(res.error.message); return; }
+    void syncLocalGamesToServer();
     router.push(next);
     router.refresh();
   }
