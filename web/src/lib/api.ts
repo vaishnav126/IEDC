@@ -1,4 +1,4 @@
-﻿// Single frontend API client. Pages/components should call this instead of fetch().
+// Single frontend API client. Pages/components should call this instead of fetch().
 // Backend handoff: set NEXT_PUBLIC_API_BASE_URL and set NEXT_PUBLIC_USE_MOCKS=false.
 
 import type { Contact, Event, Idea, ImportantNotice, Notice, Registration } from "./types";

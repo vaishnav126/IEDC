@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { jsonError, requireAuth } from "../../../lib/auth";
 import { optionalString } from "../../../lib/validate";
 import { isValidIndianMobile } from "../../../lib/utils";

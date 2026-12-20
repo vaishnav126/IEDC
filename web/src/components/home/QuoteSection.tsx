@@ -1,4 +1,4 @@
-﻿import { getQuoteForDate } from "../../config/quotes";
+import { getQuoteForDate } from "../../config/quotes";
 
 export function QuoteSection({ quote }: { quote?: { text: string; attribution: string } }) {
   const q = quote || getQuoteForDate(new Date());

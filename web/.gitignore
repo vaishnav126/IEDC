@@ -1,4 +1,4 @@
-﻿# Local env (do not commit secrets)
+# Local env (do not commit secrets)
 .env*.local
 # Next.js
 .next/

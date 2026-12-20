@@ -154,8 +154,8 @@ export class InMemoryGamesRepo implements GamesRepo {
 
   constructor() {
     const now = nowIso();
-    for (const id of ["word-guess","mini-sudoku","number-merge","memory-match","logic-gates","tech-quiz","logic-grid","word-sprint","number-dash"]) {
-      this.configs.set(id, { gameId: id, enabled: ["word-guess","mini-sudoku","number-merge","memory-match","logic-gates","tech-quiz"].includes(id), updatedAt: now });
+    for (const id of ["word-guess","mini-sudoku","number-merge","memory-match","logic-gates","tech-quiz"]) {
+      this.configs.set(id, { gameId: id, enabled: true, updatedAt: now });
     }
   }
 

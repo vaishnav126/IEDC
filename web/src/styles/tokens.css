@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   /* IEDC TEC CONNECT - Ember Glow theme tokens (light). Accent is defined ONCE here. */
   /* Ember scale (derived from accent #C23F0C — slightly darkened from #D9480F for WCAG AA >= 4.5:1 on white, bg-soft, accent-soft, and surface-muted) */
   --ember-50: #FFF7F3;

@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../lib/auth";
 import { deactivateImportantNotice } from "../../../../../lib/important-notice-store";
 

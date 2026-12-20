@@ -1,4 +1,4 @@
-﻿import type { ImportantNotice } from "./types";
+import type { ImportantNotice } from "./types";
 
 // In-memory important-notice store (single active banner). TODO(DB): persist.
 let notices: ImportantNotice[] = [];

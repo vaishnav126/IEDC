@@ -1,4 +1,4 @@
-﻿export type Post = "student" | "student_lead" | "faculty_coordinator";
+export type Post = "student" | "student_lead" | "faculty_coordinator";
 export type Role = "student" | "admin"; // legacy; use `post` for content permissions
 
 export interface User {

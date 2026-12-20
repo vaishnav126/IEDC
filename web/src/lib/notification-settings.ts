@@ -1,4 +1,4 @@
-﻿import type { NotificationSettings } from "./types";
+import type { NotificationSettings } from "./types";
 
 export const defaultNotificationSettings: NotificationSettings = {
   masterEnabled: false,

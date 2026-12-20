@@ -1,4 +1,4 @@
-﻿import type { Event } from "../../lib/types";
+import type { Event } from "../../lib/types";
 import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
 
 export function EventSummaryCard({ event }: { event: Event }) {
@@ -37,7 +37,7 @@ export function EventSummaryCard({ event }: { event: Event }) {
           </p>
           <h1 style={{ margin: "8px 0 6px", fontSize: 28, lineHeight: 1.2 }}>{event.title}</h1>
           <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-            {formatEventType(event.type)} â€¢ {formatMode(event.mode)}
+            {formatEventType(event.type)} • {formatMode(event.mode)}
           </p>
         </div>
         <span

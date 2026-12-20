@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { jsonError, requireAuth } from "../../../../lib/auth";
 import { getNotificationSettings, setNotificationSettings } from "../../../../lib/notification-store";
 import { mergeNotificationSettings } from "../../../../lib/notification-settings";

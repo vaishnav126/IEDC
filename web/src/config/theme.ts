@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Theme tokens (single source of truth alongside web/src/styles/tokens.css).
  * Ember Glow theme. Accent is defined ONCE here and in tokens.css (:root --ember-500 / --accent).
  * Keep in sync with docs/DESIGN_SYSTEM.md and web/src/styles/tokens.css.

@@ -6,6 +6,15 @@ const { InMemoryGamesRepo } = loadCompiled('lib/repos/games.js');
 
 const NOW = new Date('2026-12-19T12:00:00+05:30');
 
+test('config lists only the six V1 games, all enabled by default', () => {
+  const repo = new InMemoryGamesRepo();
+  assert.deepEqual(
+    repo.listConfigs().map((c) => c.gameId),
+    ['word-guess', 'mini-sudoku', 'number-merge', 'memory-match', 'logic-gates', 'tech-quiz'],
+  );
+  assert.equal(repo.listConfigs().every((c) => c.enabled), true);
+});
+
 test('daily scores are accepted once per user per IST day', async () => {
   const repo = new InMemoryGamesRepo();
   const user = { id: 'u1', name: 'Alice Kumar', email: 'alice@example.com', semester: 'S6', showOnLeaderboard: true };

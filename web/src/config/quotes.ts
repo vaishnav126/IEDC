@@ -1,4 +1,4 @@
-﻿export type EventFee = {
+export type EventFee = {
   amount: number; // INR, 0 = free
   currency: "INR";
 };

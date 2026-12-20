@@ -75,6 +75,6 @@ export function isIsoDate(value: string) {
 }
 
 export function isValidIndianMobile(value: string): boolean {
-  const v = value.replace(/[\s-]/g, """");
+  const v = value.replace(/[\s-]/g, "");
   return /^(\+91)?[6-9]\d{9}$/.test(v);
 }

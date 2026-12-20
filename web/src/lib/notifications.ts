@@ -1,4 +1,4 @@
-﻿import type { NotificationSettings, User } from "./types";
+import type { NotificationSettings, User } from "./types";
 import { isWithinQuietHours } from "./notification-settings";
 import { getNotificationSettings } from "./notification-store";
 

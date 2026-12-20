@@ -1,4 +1,4 @@
-﻿import type { Payment } from "./types";
+import type { Payment } from "./types";
 
 // Empty payments table/store (no gateway integration yet).
 // TODO(DB): create `payments` table (see migrations note in API_SPEC.md).

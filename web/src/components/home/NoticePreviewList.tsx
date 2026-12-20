@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import type { Notice } from "../../lib/types";
 import { formatDateTime } from "../../lib/utils";
 

@@ -1,4 +1,4 @@
-﻿type Status = "open" | "closed" | "registered" | "pending" | "present" | "absent" | "available" | "processing";
+type Status = "open" | "closed" | "registered" | "pending" | "present" | "absent" | "available" | "processing";
 
 const labels: Record<Status, string> = {
   open: "Open",

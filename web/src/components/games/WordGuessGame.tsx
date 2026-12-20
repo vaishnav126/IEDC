@@ -345,7 +345,6 @@ export function WordGuessGame() {
         stats={statsView}
         shareText="share"
         onShare={share}
-        onPlayAgain={status !== "playing" ? undefined : undefined}
         playAgainLabel="Close"
       >
         {status === "lost" ? (

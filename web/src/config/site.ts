@@ -1,4 +1,4 @@
-﻿export const siteConfig = {
+export const siteConfig = {
   /** Single source of truth for the app name. */
   name: "IEDC TEC CONNECT",
   collegeName: "Thejus Engineering College",

@@ -1,4 +1,4 @@
-﻿import type { NotificationSettings } from "../lib/types";
+import type { NotificationSettings } from "../lib/types";
 import { defaultNotificationSettings } from "../lib/notification-settings";
 
 // In-memory per-user settings (mock). TODO(DB): persist notification_settings table keyed by user_id.

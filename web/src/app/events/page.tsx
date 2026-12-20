@@ -51,7 +51,7 @@ function EventsPageInner() {
     if (filter === "open") out = out.filter((e) => isRegistrationOpen(e));
     if (typeFilter !== "all") out = out.filter((e) => (e.type || "other") === typeFilter);
     const needle = q.trim().toLowerCase();
-    if (needle) out = out.filter((e) => ${e.title}   .toLowerCase().includes(needle));
+    if (needle) out = out.filter((e) => `${e.title} ${e.description || ""} ${e.venue || ""} ${e.type || ""}`.toLowerCase().includes(needle));
     return out;
   }, [events, filter, typeFilter, q]);
 

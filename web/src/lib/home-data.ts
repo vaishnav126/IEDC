@@ -1,4 +1,4 @@
-﻿import type { Event, Notice } from "./types";
+import type { Event, Notice } from "./types";
 import { mockEvents, mockNotices } from "./mock-data";
 import { isRegistrationOpen } from "./utils";
 
