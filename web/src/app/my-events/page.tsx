@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { cancelRegistration, getMe, listMyRegistrations, type MyRegistration } from "../../lib/api";
 import { formatDateTime } from "../../lib/utils";
@@ -9,7 +9,7 @@ import { useToast } from "../../components/ui/ToastProvider";
 
 type LoadState = "loading" | "ready" | "error" | "signed_out";
 
-export default function MyEventsPage() {
+function MyEventsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = "/my-events";
@@ -139,5 +139,13 @@ export default function MyEventsPage() {
         })}
       </section>
     </div>
+  );
+}
+
+export default function MyEventsPage() {
+  return (
+    <Suspense fallback={<div className="card" style={{ padding: 20 }}><p className="muted">Loading your registrations...</p></div>}>
+      <MyEventsPageInner />
+    </Suspense>
   );
 }

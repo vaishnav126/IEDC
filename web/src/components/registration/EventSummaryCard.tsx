@@ -3,7 +3,7 @@ import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
 
 export function EventSummaryCard({ event }: { event: Event }) {
   const open = isRegistrationOpen(event);
-  const deadlinePassed = new Date(event.registrationDeadline).getTime() < Date.now();
+  const deadlinePassed = event.registrationDeadline ? new Date(event.registrationDeadline).getTime() < Date.now() : false;
   const full =
     typeof event.capacity === "number" &&
     typeof event.registeredCount === "number" &&
@@ -66,9 +66,9 @@ export function EventSummaryCard({ event }: { event: Event }) {
           gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
         }}
       >
-        <Meta label="Date & time" value={formatDateTime(event.startAt)} />
+        <Meta label="Date & time" value={formatDateTime(event.startAt ?? "")} />
         <Meta label="Venue" value={event.venue || "To be announced"} />
-        <Meta label="Registration deadline" value={formatDateTime(event.registrationDeadline)} />
+        <Meta label="Registration deadline" value={formatDateTime(event.registrationDeadline ?? "")} />
         <Meta
           label="Seats"
           value={
@@ -100,7 +100,7 @@ function Meta({ label, value }: { label: string; value: string }) {
 }
 
 function formatEventType(type: Event["type"]) {
-  const map: Record<Event["type"], string> = {
+  const map: Record<NonNullable<Event["type"]>, string> = {
     workshop: "Workshop",
     hackathon: "Hackathon",
     talk: "Talk",
@@ -108,15 +108,15 @@ function formatEventType(type: Event["type"]) {
     competition: "Competition",
     other: "Event",
   };
-  return map[type] || "Event";
+  return type ? map[type] || "Event" : "Event";
 }
 
 function formatMode(mode: Event["mode"]) {
-  const map: Record<Event["mode"], string> = {
+  const map: Record<NonNullable<Event["mode"]>, string> = {
     online: "Online",
     offline: "Offline",
     hybrid: "Hybrid",
   };
-  return map[mode] || mode;
+  return mode ? map[mode] || mode : "";
 }
 

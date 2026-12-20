@@ -244,7 +244,7 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
   }
 
   const open = isRegistrationOpen(event);
-  const deadlinePassed = new Date(event.registrationDeadline).getTime() < Date.now();
+  const deadlinePassed = event.registrationDeadline ? new Date(event.registrationDeadline).getTime() < Date.now() : false;
   const full = typeof event.capacity === "number" && typeof event.registeredCount === "number" && event.registeredCount >= event.capacity;
   const closedReason = !event.registrationOpen
     ? "Registration is closed for this event."

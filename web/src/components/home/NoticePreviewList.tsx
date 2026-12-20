@@ -7,7 +7,7 @@ type Props = {
   error?: string | null;
 };
 
-const CATEGORY_LABELS: Record<Notice["category"], string> = {
+const CATEGORY_LABELS: Record<NonNullable<Notice["category"]>, string> = {
   general: "General",
   event: "Event",
   important: "Important",
@@ -73,7 +73,7 @@ export function NoticePreviewList({ notices, error }: Props) {
                     textTransform: "uppercase",
                   }}
                 >
-                  {CATEGORY_LABELS[notice.category]}
+                  {notice.category ? CATEGORY_LABELS[notice.category] : null}
                 </span>
                 {notice.pinned ? (
                   <span
@@ -94,7 +94,7 @@ export function NoticePreviewList({ notices, error }: Props) {
                 {notice.title}
               </div>
               <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                {formatDateTime(notice.date)}
+                {formatDateTime(notice.date ?? "")}
               </div>
             </Link>
           ))}

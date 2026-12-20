@@ -21,18 +21,18 @@ async function fetchJson<T>(url: string): Promise<T> {
 
 function sortNoticesFallback(notices: Notice[]): Notice[] {
   return [...notices].sort(
-    (a, b) => Number(b.pinned) - Number(a.pinned) || +new Date(b.date) - +new Date(a.date),
+    (a, b) => Number(b.pinned) - Number(a.pinned) || +new Date(b.date ?? "") - +new Date(a.date ?? ""),
   );
 }
 
 function sortEventsFallback(events: Event[]): Event[] {
   const now = Date.now();
   return [...events]
-    .filter((e) => new Date(e.startAt).getTime() >= now)
+    .filter((e) => new Date(e.startAt ?? "").getTime() >= now)
     .sort((a, b) => {
       const diff = Number(isRegistrationOpen(b)) - Number(isRegistrationOpen(a));
       if (diff !== 0) return diff;
-      return +new Date(a.startAt) - +new Date(b.startAt);
+      return +new Date(a.startAt ?? "") - +new Date(b.startAt ?? "");
     });
 }
 

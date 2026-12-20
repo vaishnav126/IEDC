@@ -90,7 +90,7 @@ export async function POST(request: Request, ctx: Ctx) {
   // Fee-ready hook: create a pending payment record (no gateway / no card details).
   // TODO(Razorpay): create order here and return checkout details; verify via webhook before confirming.
   if (fee > 0) {
-    recordPendingPayment({ registrationId: registration.id, amount: fee, gateway: "none" });
+    recordPendingPayment({ registrationId: registration.id, amount: fee, currency: "INR", gateway: "none" });
   }
 
   return NextResponse.json({ data: { registration, registered: true, paymentRequired: fee > 0, fee } }, { status: 201 });

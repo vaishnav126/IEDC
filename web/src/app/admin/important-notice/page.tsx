@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdminGuard } from "../AdminGuard";
-import { useToast } from "../../components/ui/ToastProvider";
+import { useToast } from "../../../components/ui/ToastProvider";
 
 type ImportantNotice = { id: string; message: string; linkUrl?: string; linkLabel?: string; active: boolean; startsAt?: string; expiresAt?: string; createdAt: string };
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { mockEvents, mockRegistrations, mockUsers } from "../../../lib/mock-data";
-import { notifyUsers } from "../../../lib/notifications";
-import { getNotificationSettings } from "../../../lib/notification-store";
+import { mockEvents, mockRegistrations, mockUsers } from "../../../../lib/mock-data";
+import { notifyUsers } from "../../../../lib/notifications";
+import { getNotificationSettings } from "../../../../lib/notification-store";
 
 /**
  * POST /api/jobs/event-reminders

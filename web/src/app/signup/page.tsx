@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signup } from "../../lib/api";
+import { syncLocalGamesToServer } from "../../lib/games-client";
 
 function SignupInner() {
   const router = useRouter();

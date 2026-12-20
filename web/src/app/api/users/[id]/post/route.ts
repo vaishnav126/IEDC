@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { mockUsers } from "../../../lib/mock-data";
-import { FACULTY_ONLY, jsonError, requireRole } from "../../../lib/auth";
-import type { Post } from "../../../lib/types";
+import { mockUsers } from "../../../../../lib/mock-data";
+import { FACULTY_ONLY, jsonError, requireRole } from "../../../../../lib/auth";
+import type { Post } from "../../../../../lib/types";
 
 type Ctx = { params: Promise<{ id: string }> | { id: string } };
 async function getId(ctx: Ctx) { return (await ctx.params).id; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { User } from "../../lib/types";
@@ -19,7 +19,7 @@ function postLabel(post?: string) {
   return POST_LABELS[post || "student"] || "Student";
 }
 
-export default function ProfilePage() {
+function ProfilePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
@@ -304,5 +304,13 @@ export default function ProfilePage() {
         </form>
       </section>
     </div>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<div className="card" style={{ padding: 20 }}><h1 style={{ marginTop: 0 }}>Profile</h1><p className="muted">Loading your profile...</p></div>}>
+      <ProfilePageInner />
+    </Suspense>
   );
 }

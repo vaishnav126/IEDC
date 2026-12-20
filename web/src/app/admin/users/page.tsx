@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AdminGuard } from "./AdminGuard";
-import { ADMIN_POSTS } from "../../config/roles";
+import { AdminGuard } from "../AdminGuard";
+import { ADMIN_POSTS } from "../../../config/roles";
 
 type User = { id: string; name: string; email: string; post: string };
 const POSTS: string[] = ["student", ...ADMIN_POSTS];
