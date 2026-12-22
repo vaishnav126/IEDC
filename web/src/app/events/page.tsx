@@ -5,7 +5,9 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { EventRegisterButton, type EventWithRegistration } from "../../components/events/EventRegisterButton";
 import { StatusBadge } from "../../components/ui/StatusBadge";
-import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
+import { formatDateTime, isRegistrationOpen, registrationClosedReason } from "../../lib/utils";
+import { listEvents } from "../../lib/api";
+import { features } from "../../config/features";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -18,27 +20,25 @@ function EventsPageInner() {
   const [filter, setFilter] = useState<"all" | "open" | "upcoming">("all");
   const [q, setQ] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     (async () => {
       setState("loading");
       setError(null);
-      try {
-        const res = await fetch("/api/events?upcoming=true&openFirst=true", { cache: "no-store" });
-        const json = (await res.json().catch(() => ({}))) as { data?: EventWithRegistration[]; error?: { message?: string } };
-        if (!res.ok) throw new Error(json.error?.message || "Failed to load events.");
-        if (!active) return;
-        setEvents(Array.isArray(json.data) ? json.data : []);
-        setState("ready");
-      } catch (e) {
-        if (!active) return;
-        setError(e instanceof Error ? e.message : "Could not load events.");
+      const res = await listEvents({ upcoming: true, openFirst: true });
+      if (!active) return;
+      if (res.error) {
+        setError(res.error.message || "Could not load events.");
         setState("error");
+        return;
       }
+      setEvents(Array.isArray(res.data) ? res.data : []);
+      setState("ready");
     })();
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!focus || state !== "ready") return;
@@ -130,7 +130,7 @@ function EventsPageInner() {
         <section className="card" style={{ padding: 20 }} role="alert">
           <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>Could not load events</h2>
           <p className="muted" style={{ margin: "0 0 14px" }}>{error}</p>
-          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+          <button type="button" className="btn btn-primary" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
         </section>
       ) : null}
 
@@ -178,7 +178,12 @@ function EventsPageInner() {
                         {typeof event.capacity === "number" ? (
                           <div>{event.registeredCount ?? 0} / {event.capacity} registered</div>
                         ) : null}
-                        <div>{(typeof event.fee === "number" && event.fee > 0) ? `Fee: ₹${event.fee}` : "Free"}</div>
+                        {features.paidEvents ? (
+                          <div>{(typeof event.fee === "number" && event.fee > 0) ? `Fee: ₹${event.fee}` : "Free"}</div>
+                        ) : null}
+                        {!open && !event.registered ? (
+                          <div>{registrationClosedReason(event)}</div>
+                        ) : null}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>

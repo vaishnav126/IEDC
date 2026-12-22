@@ -1,6 +1,7 @@
 import type { Event, Notice } from "./types";
 import { mockEvents, mockNotices } from "./mock-data";
 import { isRegistrationOpen } from "./utils";
+import { apiConfig } from "./api";
 
 export type HomeSummary = {
   upcomingRegistrations: number;
@@ -38,7 +39,7 @@ function sortEventsFallback(events: Event[]): Event[] {
 
 /**
  * Fetches the latest notices for the home preview.
- * Uses the public notices API; falls back to mock data if the API is unreachable.
+ * Uses the public notices API. Mock data is ONLY used when mock mode is enabled.
  */
 export async function getHomeNotices(): Promise<Notice[]> {
   try {
@@ -46,15 +47,16 @@ export async function getHomeNotices(): Promise<Notice[]> {
       "/api/notices?limit=3&pinnedFirst=true",
     );
     return Array.isArray(json.data) ? json.data : [];
-  } catch {
-    // Fallback keeps the home page useful in non-API/local preview contexts.
-    return sortNoticesFallback(mockNotices).slice(0, 3);
+  } catch (err) {
+    // When NEXT_PUBLIC_USE_MOCKS=false, surface the failure instead of faking data.
+    if (apiConfig.USE_MOCKS) return sortNoticesFallback(mockNotices).slice(0, 3);
+    throw err;
   }
 }
 
 /**
  * Fetches upcoming/open events for the home preview.
- * Uses the public events API; falls back to mock data if the API is unreachable.
+ * Uses the public events API. Mock data is ONLY used when mock mode is enabled.
  */
 export async function getHomeEvents(): Promise<Event[]> {
   try {
@@ -62,9 +64,9 @@ export async function getHomeEvents(): Promise<Event[]> {
       "/api/events?upcoming=true&limit=3&openFirst=true",
     );
     return Array.isArray(json.data) ? json.data : [];
-  } catch {
-    // Fallback keeps the home page useful in non-API/local preview contexts.
-    return sortEventsFallback(mockEvents).slice(0, 3);
+  } catch (err) {
+    if (apiConfig.USE_MOCKS) return sortEventsFallback(mockEvents).slice(0, 3);
+    throw err;
   }
 }
 

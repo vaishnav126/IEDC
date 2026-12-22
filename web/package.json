@@ -4,12 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/run-games-tests.mjs",
-    "test:games": "node scripts/run-games-tests.mjs"
+    "test": "node scripts/run-tests.mjs",
+    "test:games": "node scripts/run-games-tests.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

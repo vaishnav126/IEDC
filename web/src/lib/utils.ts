@@ -31,22 +31,40 @@ export function getEventDate(event: Pick<Event, "date" | "startAt">) {
   return event.date || event.startAt || "";
 }
 
-export function isRegistrationOpen(event: {
+type RegistrationWindowEvent = {
   registrationOpen: boolean;
   registrationDeadline?: string;
   date?: string;
   startAt?: string;
   capacity?: number;
   registeredCount?: number;
-}) {
-  const now = Date.now();
+};
+
+/**
+ * Returns a user-facing reason when registration is unavailable, or null when open.
+ * Order: closed flag -> deadline -> full capacity.
+ */
+export function registrationClosedReason(
+  event: RegistrationWindowEvent,
+  now: number = Date.now(),
+): string | null {
+  if (!event.registrationOpen) return "Registration is closed for this event.";
   const deadlineIso = event.registrationDeadline || event.date || event.startAt;
-  const deadlineOk = deadlineIso ? new Date(deadlineIso).getTime() >= now : true;
-  const capacityOk =
-    typeof event.capacity !== "number" ||
-    typeof event.registeredCount !== "number" ||
-    event.registeredCount < event.capacity;
-  return event.registrationOpen && deadlineOk && capacityOk;
+  if (deadlineIso && new Date(deadlineIso).getTime() < now) {
+    return "The registration deadline has passed.";
+  }
+  if (
+    typeof event.capacity === "number" &&
+    typeof event.registeredCount === "number" &&
+    event.registeredCount >= event.capacity
+  ) {
+    return "This event is full.";
+  }
+  return null;
+}
+
+export function isRegistrationOpen(event: RegistrationWindowEvent) {
+  return registrationClosedReason(event) === null;
 }
 
 export function isValidEmail(email: string) {
@@ -77,4 +95,17 @@ export function isIsoDate(value: string) {
 export function isValidIndianMobile(value: string): boolean {
   const v = value.replace(/[\s-]/g, "");
   return /^(\+91)?[6-9]\d{9}$/.test(v);
+}
+
+/**
+ * Sanitises a post-login `next` redirect target. Only same-origin absolute paths
+ * are allowed; anything else falls back to the given default.
+ */
+export function safeNextPath(next: string | null | undefined, fallback = "/profile"): string {
+  if (!next) return fallback;
+  const trimmed = next.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return fallback;
+  }
+  return trimmed;
 }

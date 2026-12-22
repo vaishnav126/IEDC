@@ -9,18 +9,49 @@ type ImportantNotice = { id: string; message: string; linkUrl?: string; linkLabe
 export default function AdminImportantNoticePage() {
   const { showToast } = useToast();
   const [items, setItems] = useState<ImportantNotice[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [message, setMessage] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/important-notice", { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (!res.ok) {
+          setLoadError(json?.error?.message || "Could not load important notices.");
+          setItems([]);
+        } else {
+          setLoadError("");
+          setItems(Array.isArray(json.data) ? json.data : []);
+        }
+      } catch {
+        if (active) setLoadError("Could not load important notices.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [reloadKey]);
+
   async function load() {
     const res = await fetch("/api/admin/important-notice", { cache: "no-store" });
     const json = await res.json().catch(() => ({}));
-    if (res.ok) setItems(Array.isArray(json.data) ? json.data : []);
+    if (res.ok) {
+      setLoadError("");
+      setItems(Array.isArray(json.data) ? json.data : []);
+    } else {
+      setLoadError(json?.error?.message || "Could not load important notices.");
+      setItems([]);
+    }
   }
-  useEffect(() => { void load(); }, []);
 
   async function publish(e: React.FormEvent) {
     e.preventDefault();
@@ -50,6 +81,13 @@ export default function AdminImportantNoticePage() {
     <AdminGuard>
       <h1 style={{ marginTop: 0 }}>Important Notice Banner</h1>
       <p className="muted">Shows at the top of Home when active. Expired notices stop showing automatically.</p>
+      <p className="muted" style={{ marginTop: 0 }}>
+        Looking for the Home daily quote?{" "}
+        <a className="accent-link" href="/admin/quote" style={{ textDecoration: "underline" }}>
+          Manage the Home quote override
+        </a>
+        .
+      </p>
       <form onSubmit={publish} className="card" style={{ padding: 16, display: "grid", gap: 10 }}>
         <label className="field-label"><span>Message</span><textarea className="textarea" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={300} placeholder="Short important message for students" /></label>
         <label className="field-label"><span>Link URL (optional)</span><input className="input" value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} placeholder="/events or https://..." /></label>
@@ -59,6 +97,16 @@ export default function AdminImportantNoticePage() {
       </form>
 
       <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+        {loading ? (
+          <p className="muted">Loading important notices...</p>
+        ) : loadError ? (
+          <div className="card" role="alert" style={{ padding: 14, borderColor: "var(--danger)" }}>
+            <p style={{ margin: "0 0 8px", color: "var(--danger)", fontSize: 14 }}>{loadError}</p>
+            <button type="button" className="btn" onClick={() => { setLoading(true); setReloadKey((k) => k + 1); }}>
+              Try again
+            </button>
+          </div>
+        ) : null}
         {items.map((n) => (
           <div key={n.id} className="card" style={{ padding: 14 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -72,7 +120,7 @@ export default function AdminImportantNoticePage() {
             </div>
           </div>
         ))}
-        {items.length === 0 ? <p className="muted">No important notices yet.</p> : null}
+        {!loading && !loadError && items.length === 0 ? <p className="muted">No important notices yet.</p> : null}
       </div>
     </AdminGuard>
   );

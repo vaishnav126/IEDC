@@ -3,6 +3,7 @@ import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
 import { listImportantNotices, upsertImportantNotice } from "../../../../lib/important-notice-store";
 import { optionalString, requireString, optionalBoolean } from "../../../../lib/validate";
 import { isIsoDate } from "../../../../lib/utils";
+import { recordAudit } from "../../../../lib/audit-store";
 
 /**
  * GET /api/admin/important-notice (admin)
@@ -48,6 +49,14 @@ export async function POST(request: Request) {
     active: active.value,
     startsAt: startsAt.value,
     expiresAt: expiresAt.value,
+  });
+  recordAudit({
+    actor: auth.user,
+    type: "important_notice",
+    action: "publish_important_notice",
+    summary: `Published important notice banner: "${saved.message.slice(0, 80)}"`,
+    targetId: saved.id,
+    targetType: "important_notice",
   });
   return NextResponse.json({ data: saved }, { status: 201 });
 }

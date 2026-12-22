@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../lib/auth";
 import { deactivateImportantNotice } from "../../../../../lib/important-notice-store";
+import { recordAudit } from "../../../../../lib/audit-store";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 async function getId(ctx: Ctx) { return (await ctx.params).id; }
 
 /**
@@ -15,5 +16,13 @@ export async function DELETE(request: Request, ctx: Ctx) {
   const id = await getId(ctx);
   const data = deactivateImportantNotice(id);
   if (!data) return jsonError("Important notice not found.", 404);
+  recordAudit({
+    actor: auth.user,
+    type: "important_notice",
+    action: "deactivate_important_notice",
+    summary: `Turned off important notice banner: "${data.message.slice(0, 80)}"`,
+    targetId: id,
+    targetType: "important_notice",
+  });
   return NextResponse.json({ data });
 }

@@ -5,6 +5,7 @@ import type { Event } from "../../../lib/types";
 import { ADMIN_POSTS, getCurrentUser, jsonError, requireRole } from "../../../lib/auth";
 import { optionalCapacity, optionalString, requireBoolean, requireString } from "../../../lib/validate";
 import { notifyUsers } from "../../../lib/notifications";
+import { recordAudit } from "../../../lib/audit-store";
 
 /**
  * GET /api/events?limit=3&upcoming=true&openFirst=true&open=true
@@ -111,6 +112,14 @@ export async function POST(request: Request) {
 
   // TODO(DB): persist.
   mockEvents.unshift(event);
+  recordAudit({
+    actor: auth.user,
+    type: "event",
+    action: "create_event",
+    summary: `Created event "${event.title}"`,
+    targetId: event.id,
+    targetType: "event",
+  });
 
   // Notify users who enabled "new events" (respects per-user settings/quiet hours).
   // TODO(push): real Web Push delivery + in-app inbox storage.

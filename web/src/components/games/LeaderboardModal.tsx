@@ -47,7 +47,7 @@ export function LeaderboardModal({ gameId, gameName, open, onClose }: { gameId: 
           ))}
         </div>
 
-        {signedOut ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>Signed out? You can still play. <a href="/profile?next=/games" style={{ color: "var(--accent)" }}>Sign in</a> to submit scores and appear on leaderboards.</p> : null}
+        {signedOut ? <p className="muted" style={{ margin: 0, fontSize: 13 }}>Signed out? You can still play. <a href="/login?next=%2Fgames" style={{ color: "var(--accent)" }}>Sign in</a> to submit scores and appear on leaderboards.</p> : null}
 
         {loading ? <p className="muted" style={{ margin: 0 }}>Loading leaderboard...</p> : null}
         {error ? <p style={{ margin: 0, color: "var(--danger)", fontSize: 13 }}>{error}</p> : null}

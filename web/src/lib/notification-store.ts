@@ -13,3 +13,13 @@ export function setNotificationSettings(userId: string, settings: NotificationSe
   store.set(userId, next);
   return next;
 }
+
+/** Mock helper used by account deletion to clear per-user notification settings. */
+export function deleteNotificationSettings(userId: string): boolean {
+  return store.delete(userId);
+}
+
+/** Test helper. */
+export function resetNotificationSettingsForTests(): void {
+  store.clear();
+}

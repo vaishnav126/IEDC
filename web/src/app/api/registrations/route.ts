@@ -82,6 +82,11 @@ export async function POST(request: Request) {
     department: String(body.department).trim(),
     year: String(body.year).trim(),
     semester: typeof body.semester === "string" ? body.semester.trim() || undefined : undefined,
+    college:
+      typeof (body as Record<string, unknown>).college === "string" &&
+      String((body as Record<string, unknown>).college).trim()
+        ? String((body as Record<string, unknown>).college).trim()
+        : (auth.user.college || "Thejus Engineering College"),
     answers:
       body.answers && typeof body.answers === "object" && !Array.isArray(body.answers)
         ? (body.answers as Record<string, string>)

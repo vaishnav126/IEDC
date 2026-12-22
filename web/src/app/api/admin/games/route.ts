@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
 import { gamesRepo } from "../../../../lib/repos/games";
 import { validGameId } from "../../../../lib/games/rules";
+import { recordAudit } from "../../../../lib/audit-store";
 
 /** GET /api/admin/games (admin) */
 export async function GET(request: Request) {
@@ -22,5 +23,14 @@ export async function PATCH(request: Request) {
     return jsonError("Unknown game.", 404);
   }
   const saved = gamesRepo.setConfig(body.gameId, body.enabled);
+  recordAudit({
+    actor: auth.user,
+    type: "game",
+    action: "update_game_config",
+    summary: `${body.enabled ? "Enabled" : "Disabled"} game "${body.gameId}"`,
+    targetId: body.gameId,
+    targetType: "game",
+    meta: { enabled: body.enabled },
+  });
   return NextResponse.json({ data: saved });
 }

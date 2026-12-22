@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { mockUsers } from "../../../../../lib/mock-data";
 import { FACULTY_ONLY, jsonError, requireRole } from "../../../../../lib/auth";
+import { recordAudit } from "../../../../../lib/audit-store";
+import { wouldRemoveLastFacultyCoordinator } from "../../../../../lib/content-rules";
 import type { Post } from "../../../../../lib/types";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 async function getId(ctx: Ctx) { return (await ctx.params).id; }
 
 /** PATCH /api/users/:id/post (faculty_coordinator only) */
@@ -22,7 +24,24 @@ export async function PATCH(request: Request, ctx: Ctx) {
     return jsonError("post must be one of: student, student_lead, faculty_coordinator.", 400);
   }
 
+  // Guard: at least one faculty coordinator must remain.
+  if (wouldRemoveLastFacultyCoordinator(mockUsers, id, post as Post)) {
+    return jsonError("At least one faculty coordinator must remain.", 409);
+  }
+
   // TODO(DB): persist. The caller's post was verified server-side by requireRole.
-  user.post = post as Post;
+  const previous = user.post;
+  if (previous !== (post as Post)) {
+    user.post = post as Post;
+    recordAudit({
+      actor: auth.user,
+      type: "user",
+      action: "change_post",
+      summary: `Changed ${user.name}'s post from ${previous} to ${user.post}`,
+      targetId: user.id,
+      targetType: "user",
+      meta: { from: previous, to: user.post },
+    });
+  }
   return NextResponse.json({ data: user });
 }

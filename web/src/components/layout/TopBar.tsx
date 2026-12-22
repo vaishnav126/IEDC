@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { MENU_ITEMS } from "../../config/navigation";
 import { siteConfig } from "../../config/site";
+import { getMe, logout } from "../../lib/api";
+import { Logo } from "../ui/Logo";
 
 type TopBarProps = {
   userName?: string;
 };
-
-type MeResponse = { data?: { name?: string; id?: string } };
 
 const AUTH_HINT_KEY = "iedc_signed_out";
 
@@ -48,15 +48,14 @@ export function TopBar({ userName }: TopBarProps) {
         return;
       }
       try {
-        const res = await fetch("/api/me", { cache: "no-store" });
+        const res = await getMe({ skipAuthRedirect: true });
         if (!active) return;
-        if (!res.ok) {
+        if (!res.data) {
           setSignedIn(false);
           setResolvedName(undefined);
         } else {
-          const json = (await res.json()) as MeResponse;
-          const name = json.data?.name;
-          setSignedIn(!!json.data?.id || !!name);
+          const name = res.data.name;
+          setSignedIn(!!res.data.id || !!name);
           setResolvedName(name || userName);
         }
       } catch {
@@ -105,7 +104,7 @@ export function TopBar({ userName }: TopBarProps) {
     setMenuOpen(false);
     if (signedIn) {
       try {
-        await fetch("/api/auth/logout", { method: "POST" });
+        await logout();
       } catch {
         // Ignore network errors; still clear local session hint.
       }
@@ -118,7 +117,7 @@ export function TopBar({ userName }: TopBarProps) {
     }
 
     writeSignedOutHint(false);
-    router.push("/profile");
+    router.push("/login");
   }
 
   function onMenuItemClick(_itemKey: string, authAction?: "sign-in-out") {
@@ -132,29 +131,10 @@ export function TopBar({ userName }: TopBarProps) {
   const menuId = "topbar-menu";
 
   return (
-    <header className="card" style={{ padding: "14px 16px", marginBottom: 16, position: "relative", zIndex: 40, background: "var(--surface-tint)", borderColor: "var(--surface-tint-border)" }}>
+    <header className="card app-topbar" style={{ padding: "14px 16px", marginBottom: 16, position: "relative", zIndex: 40, background: "var(--surface-tint)", borderColor: "var(--surface-tint-border)" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <div
-            aria-hidden
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: "var(--accent-soft)",
-              border: "1px solid color-mix(in srgb, var(--accent) 22%, var(--border))",
-              display: "grid",
-              placeItems: "center",
-              fontWeight: 700,
-              fontSize: 12,
-              color: "var(--accent)",
-              flexShrink: 0,
-            }}
-            title="Logo placeholder"
-          >
-            {/* TODO(brand): replace with real IEDC TEC logo image */}
-            {siteConfig.shortName}
-          </div>
+        <Link href="/" aria-label={`${siteConfig.name} home`} style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+          <Logo size={36} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 700, lineHeight: 1.2 }}>{siteConfig.name}</div>
             <div className="muted" style={{ fontSize: 12, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -165,7 +145,7 @@ export function TopBar({ userName }: TopBarProps) {
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
 
-          <Link href="/profile" className="muted" style={{ fontSize: 14, whiteSpace: "nowrap" }}>
+          <Link href={signedIn ? "/profile" : "/login"} className="muted" style={{ fontSize: 14, whiteSpace: "nowrap" }}>
             {resolvedName ? `Hi, ${resolvedName.split(" ")[0]}` : "Login"}
           </Link>
 

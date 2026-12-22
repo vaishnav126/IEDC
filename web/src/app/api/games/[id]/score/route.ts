@@ -3,7 +3,7 @@ import { jsonError, requireAuth } from "../../../../../lib/auth";
 import { gamesRepo, rememberGamesUser } from "../../../../../lib/repos/games";
 import { rateLimit, rateLimitHeaders } from "../../../../../lib/rate-limit";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 const SCORE_LIMIT = 60;
 
 /** POST /api/games/:id/score (auth) - submit a result. */

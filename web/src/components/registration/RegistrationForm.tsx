@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import type { Event, Registration, User } from "../../lib/types";
-import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
+import { formatDateTime, isRegistrationOpen, registrationClosedReason } from "../../lib/utils";
 import { EventSummaryCard } from "./EventSummaryCard";
 
 type FormState = {
@@ -75,6 +75,7 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [success, setSuccess] = useState<Registration | null>(null);
 
@@ -131,7 +132,7 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [eventId]);
+  }, [eventId, reloadKey]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -238,21 +239,15 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
       <div className="card" style={{ padding: 20 }}>
         <h2 style={{ margin: "0 0 8px", fontSize: 20 }}>Could not load registration</h2>
         <p className="muted" style={{ margin: "0 0 14px" }}>{submitError || "Something went wrong while loading this page."}</p>
-        <button type="button" onClick={() => window.location.reload()} style={secondaryBtnStyle}>Try again</button>
+        <button type="button" onClick={() => { setSubmitError(null); setReloadKey((k) => k + 1); }} style={secondaryBtnStyle}>Try again</button>
       </div>
     );
   }
 
   const open = isRegistrationOpen(event);
-  const deadlinePassed = event.registrationDeadline ? new Date(event.registrationDeadline).getTime() < Date.now() : false;
-  const full = typeof event.capacity === "number" && typeof event.registeredCount === "number" && event.registeredCount >= event.capacity;
-  const closedReason = !event.registrationOpen
-    ? "Registration is closed for this event."
-    : deadlinePassed
-      ? "The registration deadline has passed."
-      : full
-        ? "This event has reached full capacity."
-        : "Registration is not available right now.";
+  const closedReason = !open
+    ? registrationClosedReason(event) || "Registration is not available right now."
+    : "";
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -279,7 +274,7 @@ export function RegistrationForm({ eventId }: { eventId: string }) {
           <p className="muted" style={{ margin: "0 0 14px", fontSize: 14, lineHeight: 1.6 }}>
             You need to log in before registering for an event. Your details can be prefilled from your profile.
           </p>
-          <Link href={`/profile?next=${encodeURIComponent(nextUrl)}`} style={primaryLinkStyle}>
+          <Link href={`/login?next=${encodeURIComponent(nextUrl)}`} style={primaryLinkStyle}>
             Log in to continue
           </Link>
         </section>

@@ -4,6 +4,7 @@ import { ADMIN_POSTS, jsonError, requireRole } from "../../../lib/auth";
 import { notifyUsers } from "../../../lib/notifications";
 import { mockUsers } from "../../../lib/mock-data";
 import { optionalBoolean, optionalString, requireString } from "../../../lib/validate";
+import { recordAudit } from "../../../lib/audit-store";
 
 /** GET /api/notices?limit=3&pinnedFirst=true (public) */
 export async function GET(request: Request) {
@@ -60,6 +61,14 @@ export async function POST(request: Request) {
     date: createdAt,
   };
   mockNotices.unshift(notice); // TODO(DB): persist.
+  recordAudit({
+    actor: auth.user,
+    type: "notice",
+    action: "publish_notice",
+    summary: `Published notice "${notice.title}"`,
+    targetId: notice.id,
+    targetType: "notice",
+  });
 
   // Notify users based on notice-board settings (all vs pinned-only) + quiet hours.
   try {

@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { consumeFlashToast } from "../../lib/flash-toast";
 
 type ToastKind = "success" | "error" | "info";
 export type Toast = { id: string; message: string; kind: ToastKind };
@@ -20,6 +21,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     window.setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3200);
+  }, []);
+
+  // Show a toast stashed before a redirect (e.g. expired session -> /login?next=...).
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      const flash = consumeFlashToast();
+      if (!flash) return;
+      const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev, { id, message: flash.message, kind: flash.kind }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, 4200);
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const value = useMemo(() => ({ showToast }), [showToast]);

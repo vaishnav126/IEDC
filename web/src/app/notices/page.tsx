@@ -12,11 +12,13 @@ export default function NoticesPage() {
   const [state, setState] = useState<LoadState>("loading");
   const [items, setItems] = useState<Notice[]>([]);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     (async () => {
       setState("loading");
+      setError("");
       const res = await listNotices({ pinnedFirst: true });
       if (!active) return;
       if (res.error) { setError(res.error.message); setState("error"); return; }
@@ -24,7 +26,7 @@ export default function NoticesPage() {
       setState("ready");
     })();
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   const sorted = useMemo(() => {
     return [...items].sort((a, b) => {
@@ -55,7 +57,7 @@ export default function NoticesPage() {
         <section className="card" style={{ padding: 20 }} role="alert">
           <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>Could not load notices</h2>
           <p className="muted" style={{ margin: "0 0 14px" }}>{error}</p>
-          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+          <button type="button" className="btn btn-primary" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
         </section>
       ) : null}
 

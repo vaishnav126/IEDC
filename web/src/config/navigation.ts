@@ -1,3 +1,5 @@
+import { ALL_GAME_DEFS } from "./games";
+
 export type NavItem = {
   key: string;
   label: string;
@@ -122,20 +124,20 @@ export const MENU_ITEMS: MenuItem[] = [
   { key: "settings", label: "Settings", href: "/settings", icon: "settings" },
   { key: "my-events", label: "Registered Events", href: "/my-events", icon: "list-checks" },
   { key: "certificates", label: "Certificates", href: "/certificates", icon: "badge-check" },
-  { key: "auth", label: "Sign in", href: "/profile", icon: "log-in", authAction: "sign-in-out" },
+  { key: "auth", label: "Sign in", href: "/login", icon: "log-in", authAction: "sign-in-out" },
 ];
 
 /**
- * Game Center entries (config-driven, like a hub). Add games here later.
+ * Game Center entries derived from the single source of truth in config/games.ts.
+ * Kept as a derived export so existing navigation consumers keep the same shape.
  */
-export const GAME_ITEMS: GameItem[] = [
-  { key: "word-guess", title: "Word Guess", description: "Guess the 5-letter word in 6 tries. New puzzle daily.", icon: "word", href: "/games/word-guess", status: "available", daily: true, ready: true },
-  { key: "mini-sudoku", title: "Mini Sudoku", description: "Fill the 6×6 grid. A fresh daily puzzle.", icon: "sudoku", href: "/games/mini-sudoku", status: "available", daily: true, ready: true },
-  { key: "number-merge", title: "Number Merge", description: "Slide and merge tiles to reach a bigger number.", icon: "merge", href: "/games/number-merge", status: "available", ready: true },
-  { key: "memory-match", title: "Memory Match", description: "Flip cards and find matching pairs.", icon: "memory", href: "/games/memory-match", status: "available", ready: true },
-  { key: "logic-gates", title: "Logic Gates", description: "Flip inputs, light the bulb. Learn gates hands-on.", icon: "circuit", href: "/games/logic-gates", status: "available", ready: true },
-  { key: "tech-quiz", title: "Startup & Tech Quiz", description: "10 quick questions on startups, electronics and tech.", icon: "quiz", href: "/games/tech-quiz", status: "available", ready: true },
-  { key: "logic-grid", title: "Logic Grid", description: "Quick logic puzzles to warm up your brain.", icon: "puzzle", href: "/games/logic-grid", status: "coming-soon" },
-  { key: "word-sprint", title: "Word Sprint", description: "Build words against the clock.", icon: "type", href: "/games/word-sprint", status: "coming-soon" },
-  { key: "number-dash", title: "Number Dash", description: "Fast mental math challenges.", icon: "hash", href: "/games/number-dash", status: "coming-soon" },
-]
+export const GAME_ITEMS: GameItem[] = ALL_GAME_DEFS.map((game) => ({
+  key: game.slug,
+  title: game.title,
+  description: game.description,
+  icon: game.icon,
+  href: game.route,
+  status: game.ready ? "available" : "coming-soon",
+  daily: game.daily,
+  ready: game.ready,
+}));

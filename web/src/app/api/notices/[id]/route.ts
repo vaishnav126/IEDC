@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { mockNotices } from "../../../../lib/mock-data";
 import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
 import { optionalBoolean, optionalString } from "../../../../lib/validate";
+import { recordAudit } from "../../../../lib/audit-store";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 async function getId(ctx: Ctx) {
   const p = await ctx.params;
@@ -41,6 +42,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (bodyText.value !== undefined) notice.body = bodyText.value;
   if (pinned.value !== undefined) notice.pinned = pinned.value;
   notice.updatedAt = new Date().toISOString();
+  recordAudit({
+    actor: auth.user,
+    type: "notice",
+    action: "update_notice",
+    summary: `Updated notice "${notice.title}"`,
+    targetId: notice.id,
+    targetType: "notice",
+  });
   return NextResponse.json({ data: notice });
 }
 
@@ -51,6 +60,14 @@ export async function DELETE(request: Request, ctx: Ctx) {
   const idx = mockNotices.findIndex((n) => n.id === id);
   if (idx === -1) return jsonError("Notice not found.", 404);
   // TODO(DB): delete.
-  mockNotices.splice(idx, 1);
+  const [removed] = mockNotices.splice(idx, 1);
+  recordAudit({
+    actor: auth.user,
+    type: "notice",
+    action: "delete_notice",
+    summary: `Deleted notice "${removed?.title ?? id}"`,
+    targetId: id,
+    targetType: "notice",
+  });
   return NextResponse.json({ data: { ok: true } });
 }

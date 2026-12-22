@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminGuard } from "../AdminGuard";
 import { GAME_ITEMS } from "../../../config/navigation";
@@ -25,14 +25,13 @@ export default function AdminGamesPage() {
   const [selected, setSelected] = useState("word-guess");
   const [period, setPeriod] = useState<"daily"|"weekly"|"alltime">("alltime");
   const [lb, setLb] = useState<LbEntry[]>([]);
-  const [lbLoading, setLbLoading] = useState(false);
+  const [lbLoading, setLbLoading] = useState(true);
   const [scores, setScores] = useState<ScoreRow[]>([]);
-  const [scoresLoading, setScoresLoading] = useState(false);
+  const [scoresLoading, setScoresLoading] = useState(true);
   const [confirmReset, setConfirmReset] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function loadConfigs() {
-    setLoading(true);
+  const fetchConfigs = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/games", { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
@@ -40,10 +39,9 @@ export default function AdminGamesPage() {
       else showToast(json?.error?.message || "Failed to load game config.", "error");
     } catch { showToast("Network error loading config.", "error"); }
     finally { setLoading(false); }
-  }
+  }, [showToast]);
 
-  async function loadLeaderboard() {
-    setLbLoading(true);
+  const fetchLeaderboard = useCallback(async () => {
     try {
       const res = await fetch(`/api/games/${encodeURIComponent(selected)}/leaderboard?period=${period}&limit=20`, { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
@@ -51,10 +49,9 @@ export default function AdminGamesPage() {
       else { setLb([]); showToast(json?.error?.message || "Failed to load leaderboard.", "error"); }
     } catch { setLb([]); }
     finally { setLbLoading(false); }
-  }
+  }, [period, selected, showToast]);
 
-  async function loadScores() {
-    setScoresLoading(true);
+  const fetchScores = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/games/${encodeURIComponent(selected)}/scores?limit=30`, { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
@@ -62,17 +59,39 @@ export default function AdminGamesPage() {
       else { setScores([]); }
     } catch { setScores([]); }
     finally { setScoresLoading(false); }
+  }, [selected]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void fetchConfigs(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchConfigs]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void fetchLeaderboard();
+      void fetchScores();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchLeaderboard, fetchScores]);
+
+  function selectGame(gameId: string) {
+    setSelected(gameId);
+    setConfirmReset("");
+    setLbLoading(true);
+    setScoresLoading(true);
   }
 
-  useEffect(() => { void loadConfigs(); }, []);
-  useEffect(() => { void loadLeaderboard(); void loadScores(); setConfirmReset(""); }, [selected, period]);
+  function selectPeriod(nextPeriod: "daily" | "weekly" | "alltime") {
+    setPeriod(nextPeriod);
+    setConfirmReset("");
+    setLbLoading(true);
+  }
 
   async function toggle(gameId: string, enabled: boolean) {
     setBusy(`toggle:${gameId}`);
     try {
       const res = await fetch("/api/admin/games", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ gameId, enabled }) });
       const json = await res.json().catch(() => ({}));
-      if (res.ok) { showToast(`${gameId} ${enabled ? "enabled" : "disabled"}.`, "success"); void loadConfigs(); }
+      if (res.ok) { showToast(`${gameId} ${enabled ? "enabled" : "disabled"}.`, "success"); void fetchConfigs(); }
       else showToast(json?.error?.message || "Failed to update.", "error");
     } catch { showToast("Network error.", "error"); }
     finally { setBusy(null); }
@@ -84,7 +103,7 @@ export default function AdminGamesPage() {
     try {
       const res = await fetch(`/api/admin/games/${encodeURIComponent(selected)}/scores/${encodeURIComponent(scoreId)}`, { method: "DELETE" });
       const json = await res.json().catch(() => ({}));
-      if (res.ok) { showToast("Score deleted.", "success"); void loadLeaderboard(); void loadScores(); }
+      if (res.ok) { showToast("Score deleted.", "success"); void fetchLeaderboard(); void fetchScores(); }
       else showToast(json?.error?.message || "Failed to delete score.", "error");
     } catch { showToast("Network error.", "error"); }
     finally { setBusy(null); }
@@ -96,7 +115,7 @@ export default function AdminGamesPage() {
     try {
       const res = await fetch(`/api/admin/games/${encodeURIComponent(selected)}/leaderboard/reset`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "RESET" }) });
       const json = await res.json().catch(() => ({}));
-      if (res.ok) { showToast(`Leaderboard reset (${json?.data?.deleted ?? 0} scores removed).`, "success"); setConfirmReset(""); void loadLeaderboard(); void loadScores(); }
+      if (res.ok) { showToast(`Leaderboard reset (${json?.data?.deleted ?? 0} scores removed).`, "success"); setConfirmReset(""); void fetchLeaderboard(); void fetchScores(); }
       else showToast(json?.error?.message || "Failed to reset leaderboard.", "error");
     } catch { showToast("Network error.", "error"); }
     finally { setBusy(null); }
@@ -145,7 +164,7 @@ export default function AdminGamesPage() {
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12, alignItems: "end" }}>
             <label className="field-label" style={{ minWidth: 220 }}>
               <span>Game</span>
-              <select className="input" value={selected} onChange={(e) => setSelected(e.target.value)}>
+              <select className="input" value={selected} onChange={(e) => selectGame(e.target.value)}>
                 {known.map((g) => <option key={g.key} value={g.key}>{g.title}</option>)}
               </select>
             </label>
@@ -153,7 +172,7 @@ export default function AdminGamesPage() {
               <span className="muted" style={{ display: "block", fontSize: 12, marginBottom: 6 }}>Period</span>
               <div style={{ display: "inline-flex", gap: 4, padding: 4, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-soft)", flexWrap: "wrap" }}>
                 {([["daily","Today"],["weekly","This week"],["alltime","All time"]] as const).map(([v,l]) => (
-                  <button key={v} type="button" onClick={() => setPeriod(v)} aria-pressed={period===v}
+                  <button key={v} type="button" onClick={() => selectPeriod(v)} aria-pressed={period===v}
                     style={{ minHeight: 34, padding: "6px 10px", borderRadius: 10, border: "1px solid " + (period===v ? "var(--accent)" : "transparent"), background: period===v ? "var(--accent-soft)" : "transparent", color: period===v ? "var(--accent)" : "var(--text-muted)", fontSize: 12, fontWeight: period===v ? 700 : 500, cursor: "pointer" }}>{l}</button>
                 ))}
               </div>

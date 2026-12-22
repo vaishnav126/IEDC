@@ -32,6 +32,7 @@ function ProfilePageInner() {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -67,7 +68,7 @@ function ProfilePageInner() {
       }
     })();
     return () => { active = false; };
-  }, [next, router]);
+  }, [next, router, reloadKey]);
 
   const dirty = useMemo(() => {
     if (!user) return false;
@@ -200,7 +201,7 @@ function ProfilePageInner() {
       <div className="card" style={{ padding: 20 }}>
         <h1 style={{ marginTop: 0 }}>Profile</h1>
         <p className="muted" style={{ color: "var(--danger)" }}>{error || "Could not load profile."}</p>
-        <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+        <button type="button" className="btn btn-primary" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
       </div>
     );
   }
@@ -302,6 +303,20 @@ function ProfilePageInner() {
             <Link href="/settings" className="btn">Settings</Link>
           </div>
         </form>
+      </section>
+
+      <section className="card" style={{ padding: 20 }}>
+        <h2 style={{ margin: 0, fontSize: 18 }}>Privacy & consent</h2>
+        <p className="muted" style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.7 }}>
+          By using IEDC TEC CONNECT you agree to the{" "}
+          <Link href="/privacy" style={{ color: "var(--accent)", textDecoration: "underline" }}>Privacy Policy</Link>
+          {" "}and{" "}
+          <Link href="/terms" style={{ color: "var(--accent)", textDecoration: "underline" }}>Terms of Use</Link>.
+          Your consent is recorded when you create your account.
+        </p>
+        <p className="muted" style={{ margin: "8px 0 0", fontSize: 13, lineHeight: 1.6 }}>
+          Your phone number and email are visible only to you and IEDC admins. You can manage or delete your account in Settings.
+        </p>
       </section>
     </div>
   );

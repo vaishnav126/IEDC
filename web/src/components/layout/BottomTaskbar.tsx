@@ -84,6 +84,7 @@ export function BottomTaskbar() {
   return (
     <nav
       aria-label="Main navigation"
+      className="app-bottom-bar"
       style={{
         position: "fixed",
         left: 0,

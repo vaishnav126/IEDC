@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { ContactGroupSection } from "../../components/contacts/ContactGroupSection";
 import { GeneralContactCard } from "../../components/contacts/GeneralContactCard";
 import { mockContacts } from "../../lib/mock-data";
+import { apiConfig, listContacts } from "../../lib/api";
 import type { Contact, ContactGroup } from "../../lib/types";
 
 const GROUP_LABELS: Record<ContactGroup, string> = {
@@ -49,23 +50,10 @@ function pickGeneralContact(contacts: Contact[]): { general: Contact | null; res
   return { general, rest };
 }
 
-async function fetchContacts(): Promise<Contact[]> {
-  const res = await fetch("/api/contacts", { cache: "no-store" });
-  if (!res.ok) {
-    throw new Error(`Contacts request failed (${res.status})`);
-  }
-  const body = (await res.json()) as { data?: unknown; error?: { message?: string } };
-  if (!Array.isArray(body.data)) {
-    // Fallback: tolerate an unexpected but non-crashing shape during local dev.
-    throw new Error(body.error?.message || "Invalid contacts response.");
-  }
-  return body.data as Contact[];
-}
-
 /**
  * CONTACTS PAGE (T8)
  * Spec: docs/CONTACTS_PAGE_SPEC.md
- * Data: GET /api/contacts (public). Fallback to mock data in dev if API is unavailable.
+ * Data: GET /api/contacts (public). Mock fallback only when mock mode is enabled.
  */
 export default function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -77,21 +65,21 @@ export default function ContactsPage() {
     setState("loading");
     setError(null);
     setUsedFallback(false);
-    try {
-      const data = await fetchContacts();
-      setContacts(sortContacts(data));
-      setState("ready");
-    } catch (err) {
-      // Dev-friendly fallback so the page stays usable before DB wiring.
-      if (mockContacts.length > 0) {
+    const res = await listContacts();
+    if (res.error) {
+      // Only use local mock data when mock mode is explicitly enabled.
+      if (apiConfig.USE_MOCKS && mockContacts.length > 0) {
         setContacts(sortContacts(mockContacts));
         setUsedFallback(true);
         setState("ready");
         return;
       }
-      setError(err instanceof Error ? err.message : "Couldn't load contacts.");
+      setError(res.error.message || "Couldn't load contacts.");
       setState("error");
+      return;
     }
+    setContacts(sortContacts(Array.isArray(res.data) ? res.data : []));
+    setState("ready");
   }, []);
 
   useEffect(() => {

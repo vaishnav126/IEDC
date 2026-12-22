@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GameShell, Modal, ResultModal, StatsModal, formatMs, shareResult, type StatsView } from "./GameShell";
 import { LeaderboardModal } from "./LeaderboardModal";
 import { submitGameResult } from "../../lib/games-client";
@@ -67,6 +67,25 @@ function makeDeck(diff: Difficulty): CardState[] {
 
 function bestKey(diff: Difficulty) { return `best_${diff}`; }
 
+type BestScore = { timeMs: number; moves: number };
+
+function readBestScore(diff: Difficulty): BestScore | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const raw = localStorage.getItem("iedc_games_v1");
+    const store = raw ? JSON.parse(raw) : null;
+    const value = store?.games?.[GAME_ID]?.meta?.[bestKey(diff)] as BestScore | undefined;
+    if (value && typeof value.timeMs === "number" && typeof value.moves === "number") return value;
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function nowMs(): number {
+  return Date.now();
+}
+
 export function MemoryMatchGame() {
   const { showToast } = useToast();
   const [difficulty, setDifficulty] = useState<Difficulty>("easy");
@@ -90,32 +109,42 @@ export function MemoryMatchGame() {
   const [dateKey] = useState(() => getDateKeyIST());
   const lockRef = useRef(false);
   const [flipped, setFlipped] = useState<number[]>([]); // card ids face-up but not matched
+  const [bestForDiff, setBestForDiff] = useState<BestScore | undefined>(undefined);
 
-  // load persisted
+  // load persisted (deferred a tick so state restoration happens after mount, avoiding sync setState in effect)
   useEffect(() => {
-    const rec = getGameRecord(GAME_ID);
-    const st = rec.state as Persisted | undefined;
-    if (st && st.cards && Array.isArray(st.cards) && st.difficulty && DIFFS[st.difficulty]) {
-      setDifficulty(st.difficulty);
-      const restoredCards = st.cards.map((c) => (c.matched ? c : { ...c, faceUp: false }));
-      setCards(restoredCards);
-      setMoves(st.moves || 0);
-      const restoredElapsed = typeof st.elapsedMs === "number" && Number.isFinite(st.elapsedMs) ? st.elapsedMs : 0;
-      setElapsedMs(restoredElapsed);
-      elapsedRef.current = restoredElapsed;
-      const restoredStatus = st.status === "won" ? "won" : "playing";
-      setStatus(restoredStatus);
-      setStarted(!!st.started);
-      setRunning(restoredStatus !== "won" && !!st.started);
-      setFlipped([]);
-      if (restoredStatus === "won") {
-        submittedRef.current = true;
-        setShowResult(true);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      const rec = getGameRecord(GAME_ID);
+      const st = rec.state as Persisted | undefined;
+      if (st && st.cards && Array.isArray(st.cards) && st.difficulty && DIFFS[st.difficulty]) {
+        setDifficulty(st.difficulty);
+        const restoredCards = st.cards.map((c) => (c.matched ? c : { ...c, faceUp: false }));
+        setCards(restoredCards);
+        setMoves(st.moves || 0);
+        const restoredElapsed = typeof st.elapsedMs === "number" && Number.isFinite(st.elapsedMs) ? st.elapsedMs : 0;
+        setElapsedMs(restoredElapsed);
+        elapsedRef.current = restoredElapsed;
+        const restoredStatus = st.status === "won" ? "won" : "playing";
+        setStatus(restoredStatus);
+        setStarted(!!st.started);
+        setRunning(restoredStatus !== "won" && !!st.started);
+        setFlipped([]);
+        setBestForDiff(readBestScore(st.difficulty));
+        if (restoredStatus === "won") {
+          submittedRef.current = true;
+          setShowResult(true);
+        }
+      } else {
+        setBestForDiff(readBestScore("easy"));
       }
-    }
-    setStats(getGameStats(GAME_ID));
-    hydratedRef.current = true;
+      setStats(getGameStats(GAME_ID));
+      hydratedRef.current = true;
+    }, 0);
     return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
       if (flipTimerRef.current !== null) window.clearTimeout(flipTimerRef.current);
       if (resultTimerRef.current !== null) window.clearTimeout(resultTimerRef.current);
     };
@@ -183,6 +212,7 @@ export function MemoryMatchGame() {
     setStatus("playing");
     setFlipped([]);
     setShowResult(false);
+    setBestForDiff(readBestScore(diff));
   }
 
   function onFlip(cardId: number) {
@@ -207,7 +237,7 @@ export function MemoryMatchGame() {
         setCards(matchedCards);
         setFlipped([]);
         if (matchedCards.every((c) => c.matched)) {
-          const finalTime = Math.max(0, Math.round(startTimeRef.current !== null ? Date.now() - startTimeRef.current : elapsedRef.current));
+          const finalTime = Math.max(0, Math.round(startTimeRef.current !== null ? nowMs() - startTimeRef.current : elapsedRef.current));
           elapsedRef.current = finalTime;
           setElapsedMs(finalTime);
           setStatus("won");
@@ -233,6 +263,7 @@ export function MemoryMatchGame() {
               localStorage.setItem("iedc_games_v1", JSON.stringify(store));
             }
           } catch { /* ignore */ }
+          setBestForDiff(readBestScore(difficulty));
           setStats(newStats);
           if (resultTimerRef.current !== null) window.clearTimeout(resultTimerRef.current);
           resultTimerRef.current = window.setTimeout(() => setShowResult(true), 450);
@@ -252,14 +283,6 @@ export function MemoryMatchGame() {
   }
 
   const diff = DIFFS[difficulty];
-  const bestForDiff = useMemo(() => {
-    if (typeof window === "undefined") return undefined;
-    try {
-      const raw = localStorage.getItem("iedc_games_v1");
-      const store = raw ? JSON.parse(raw) : null;
-      return store?.games?.[GAME_ID]?.meta?.[bestKey(difficulty)] as { timeMs: number; moves: number } | undefined;
-    } catch { return undefined; }
-  }, [difficulty, showStats, showResult, status]);
 
   const statsView: StatsView = {
     played: stats.played, wins: stats.wins, currentStreak: stats.currentStreak, bestStreak: stats.bestStreak,
@@ -277,7 +300,7 @@ export function MemoryMatchGame() {
       title="Memory Match"
       status={<p className="muted" style={{ margin: 0, fontSize: 13 }}>Moves: {moves} · Time: {formatMs(elapsedMs)} · {diff.label}</p>}
       onHowToPlay={() => setShowHow(true)}
-      onStats={() => { setStats(getGameStats(GAME_ID)); setShowStats(true); }}
+      onStats={() => { setStats(getGameStats(GAME_ID)); setBestForDiff(readBestScore(difficulty)); setShowStats(true); }}
       onLeaderboard={() => setShowLeaderboard(true)}
     >
       <div className="card" style={{ padding: 14, display: "grid", gap: 14 }}>

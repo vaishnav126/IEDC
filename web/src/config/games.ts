@@ -8,6 +8,10 @@ export type GameDef = {
   ready: boolean;
 };
 
+/**
+ * Single source of truth for Game Center entries.
+ * GAMES are the six V1 playable games; COMING_SOON_GAMES are future placeholders.
+ */
 export const GAMES: GameDef[] = [
   {
     slug: "word-guess",
@@ -60,6 +64,35 @@ export const GAMES: GameDef[] = [
     ready: true,
   },
 ];
+
+export const COMING_SOON_GAMES: GameDef[] = [
+  {
+    slug: "logic-grid",
+    title: "Logic Grid",
+    description: "Quick logic puzzles to warm up your brain.",
+    icon: "puzzle",
+    route: "/games/logic-grid",
+    ready: false,
+  },
+  {
+    slug: "word-sprint",
+    title: "Word Sprint",
+    description: "Build words against the clock.",
+    icon: "type",
+    route: "/games/word-sprint",
+    ready: false,
+  },
+  {
+    slug: "number-dash",
+    title: "Number Dash",
+    description: "Fast mental math challenges.",
+    icon: "hash",
+    route: "/games/number-dash",
+    ready: false,
+  },
+];
+
+export const ALL_GAME_DEFS: GameDef[] = [...GAMES, ...COMING_SOON_GAMES];
 
 export function getGameBySlug(slug: string): GameDef | undefined {
   return GAMES.find((g) => g.slug === slug);

@@ -3,9 +3,10 @@ import { mockEvents, mockRegistrations } from "../../../../../lib/mock-data";
 import { recordPendingPayment } from "../../../../../lib/payment-store";
 import { jsonError, requireAuth } from "../../../../../lib/auth";
 import { isRegistrationOpen } from "../../../../../lib/utils";
+import { features } from "../../../../../config/features";
 import type { Registration } from "../../../../../lib/types";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 async function getId(ctx: Ctx) { return (await ctx.params).id; }
 
 function isActiveRegistration(status: string | undefined) {
@@ -58,8 +59,13 @@ export async function POST(request: Request, ctx: Ctx) {
   const department = typeof body.department === "string" && body.department.trim() ? body.department.trim() : (auth.user.department || "");
   const year = typeof body.year === "string" && body.year.trim() ? body.year.trim() : (auth.user.year || "");
   const semester = typeof body.semester === "string" && body.semester.trim() ? body.semester.trim() : auth.user.semester;
+  const college =
+    typeof body.college === "string" && body.college.trim()
+      ? body.college.trim()
+      : (auth.user.college || "Thejus Engineering College");
 
-  const fee = typeof event.fee === "number" && event.fee > 0 ? event.fee : 0;
+  // Paid events are hidden/disabled unless the launch feature flag is enabled.
+  const fee = features.paidEvents && typeof event.fee === "number" && event.fee > 0 ? event.fee : 0;
   // Fee-ready: free events confirm immediately; paid events are pending_payment.
   // TODO(payments): create a pending Payment record and redirect to Razorpay checkout.
   // Hook point: if (fee > 0) { createPaymentIntent({ registrationId, amount: fee, gateway: "razorpay" }); }
@@ -77,6 +83,7 @@ export async function POST(request: Request, ctx: Ctx) {
     department,
     year,
     semester,
+    college,
     answers: {},
     status,
     attendance: "pending",

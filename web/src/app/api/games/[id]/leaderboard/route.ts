@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "../../../../../lib/auth";
 import { gamesRepo, rememberGamesUser } from "../../../../../lib/repos/games";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 /** GET /api/games/:id/leaderboard?period=daily|weekly|alltime&limit=20&offset=0 (public, auth optional for "me") */
 export async function GET(request: Request, ctx: Ctx) {

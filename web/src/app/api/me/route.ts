@@ -3,6 +3,11 @@ import { jsonError, requireAuth } from "../../../lib/auth";
 import { optionalString } from "../../../lib/validate";
 import { isValidIndianMobile } from "../../../lib/utils";
 import { rememberGamesUser } from "../../../lib/repos/games";
+import { mockEvents, mockIdeas, mockRegistrations, mockUsers } from "../../../lib/mock-data";
+import { deleteCertificatesForUser } from "../../../lib/certificate-store";
+import { deleteNotificationSettings } from "../../../lib/notification-store";
+import { recordAudit } from "../../../lib/audit-store";
+import { isActiveRegistrationStatus } from "../../../lib/content-rules";
 
 /**
  * GET /api/me (auth required)
@@ -68,4 +73,67 @@ export async function PATCH(request: Request) {
   rememberGamesUser(auth.user);
 
   return NextResponse.json({ data: auth.user });
+}
+
+/**
+ * DELETE /api/me (auth required)
+ * MOCK: clears the current mock user's data (registrations, certificates, ideas,
+ * notification settings, user record) and signs out. No real DB/storage/auth.
+ * TODO(DB): deletion/anonymisation policy + real session invalidation.
+ */
+export async function DELETE(request: Request) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+  const userId = auth.user.id;
+
+  let registrationsRemoved = 0;
+  for (let i = mockRegistrations.length - 1; i >= 0; i -= 1) {
+    const reg = mockRegistrations[i];
+    if (reg.studentId !== userId) continue;
+    if (isActiveRegistrationStatus(reg.status)) {
+      const event = mockEvents.find((e) => e.id === reg.eventId);
+      if (event && typeof event.registeredCount === "number" && event.registeredCount > 0) {
+        event.registeredCount -= 1;
+      }
+    }
+    mockRegistrations.splice(i, 1);
+    registrationsRemoved += 1;
+  }
+
+  const certificatesRemoved = deleteCertificatesForUser(userId);
+
+  let ideasRemoved = 0;
+  for (let i = mockIdeas.length - 1; i >= 0; i -= 1) {
+    if (mockIdeas[i].createdBy === userId) {
+      mockIdeas.splice(i, 1);
+      ideasRemoved += 1;
+    }
+  }
+
+  deleteNotificationSettings(userId);
+
+  const userIdx = mockUsers.findIndex((u) => u.id === userId);
+  if (userIdx >= 0) mockUsers.splice(userIdx, 1);
+
+  recordAudit({
+    actor: auth.user,
+    type: "account",
+    action: "delete_account",
+    summary: `Deleted account for ${auth.user.name} (mock)`,
+    targetId: userId,
+    targetType: "user",
+    meta: { registrationsRemoved, certificatesRemoved, ideasRemoved },
+  });
+
+  const res = NextResponse.json({
+    data: {
+      ok: true,
+      signedOut: true,
+      cleared: { registrations: registrationsRemoved, certificates: certificatesRemoved, ideas: ideasRemoved },
+    },
+  });
+  for (const name of ["session", "token", "auth_token", "next-auth.session-token"]) {
+    res.cookies.set(name, "", { path: "/", maxAge: 0 });
+  }
+  return res;
 }

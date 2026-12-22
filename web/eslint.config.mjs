@@ -3,7 +3,7 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
-  globalIgnores([".next/**", "out/**", "build/**", ".games-test-build/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "build/**", ".games-test-build/**", ".test-build/**", "next-env.d.ts"]),
   {
     rules: {
       // Next.js 16 enables new React Hooks v7 rules as errors. Keep the existing

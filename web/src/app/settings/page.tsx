@@ -6,7 +6,16 @@ import { useRouter } from "next/navigation";
 import { usePreferences, type TextSize, type ThemePreference } from "../../components/theme/PreferencesProvider";
 import { useToast } from "../../components/ui/ToastProvider";
 import { siteConfig } from "../../config/site";
+import { features, isAccountDeletionEnabled, isNotificationsUiEnabled } from "../../config/features";
 import { defaultNotificationSettings, mergeNotificationSettings } from "../../lib/notification-settings";
+import {
+  deleteMyAccount,
+  getMe,
+  getMyNotificationSettings,
+  logout,
+  updateMe,
+  updateMyNotificationSettings,
+} from "../../lib/api";
 import type { NotificationSettings, NotificationChannelPrefs, ReminderTiming, NoticeBoardMode } from "../../lib/types";
 
 const APP_VERSION = "0.1.0";
@@ -69,24 +78,21 @@ export default function SettingsPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      try {
-        const res = await fetch("/api/me", { cache: "no-store" });
-        if (!active) return;
-        if (res.ok) {
-          const json = await res.json();
-          const v = json?.data?.showOnLeaderboard;
-          setShowOnLeaderboard(typeof v === "boolean" ? v : true);
-        } else {
-          // signed out: keep local preference
+      const res = await getMe({ skipAuthRedirect: true });
+      if (!active) return;
+      if (res.data) {
+        const v = res.data.showOnLeaderboard;
+        setShowOnLeaderboard(typeof v === "boolean" ? v : true);
+      } else {
+        // signed out / unavailable: keep local preference
+        try {
           const local = localStorage.getItem("iedc_show_on_leaderboard");
           if (local === "0") setShowOnLeaderboard(false);
+        } catch {
+          // storage unavailable
         }
-      } catch {
-        const local = localStorage.getItem("iedc_show_on_leaderboard");
-        if (local === "0") setShowOnLeaderboard(false);
-      } finally {
-        if (active) setGamesPrefLoaded(true);
       }
+      setGamesPrefLoaded(true);
     })();
     return () => { active = false; };
   }, []);
@@ -94,12 +100,11 @@ export default function SettingsPage() {
   async function updateShowOnLeaderboard(v: boolean) {
     setShowOnLeaderboard(v);
     try { localStorage.setItem("iedc_show_on_leaderboard", v ? "1" : "0"); } catch {}
-    try {
-      const res = await fetch("/api/me", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ showOnLeaderboard: v }) });
-      if (res.ok) showToast(v ? "You will appear on leaderboards." : "You will appear as Anonymous on leaderboards.", "success");
-      // 401 means signed out - local pref saved is fine
-    } catch {
-      // local saved
+    const res = await updateMe({ showOnLeaderboard: v }, { skipAuthRedirect: true });
+    if (res.data) {
+      showToast(v ? "You will appear on leaderboards." : "You will appear as Anonymous on leaderboards.", "success");
+    } else if (res.error?.status !== 401) {
+      showToast("Saved on this device; could not sync to your account.", "error");
     }
   }
 
@@ -107,38 +112,33 @@ export default function SettingsPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      try {
-        const res = await fetch("/api/me/notification-settings", { cache: "no-store" });
-        if (!active) return;
-        if (res.ok) {
-          const json = (await res.json()) as { data?: NotificationSettings };
-          const merged = mergeNotificationSettings(json.data);
-          setNotif(merged);
-          saveLocalNotif(merged);
-          setNotifLoaded(true);
-          return;
-        }
-      } catch { /* fall back */ }
+      const res = await getMyNotificationSettings({ skipAuthRedirect: true });
       if (!active) return;
+      if (res.data) {
+        const merged = mergeNotificationSettings(res.data);
+        setNotif(merged);
+        saveLocalNotif(merged);
+        setNotifLoaded(true);
+        return;
+      }
+      if (res.error && res.error.status !== 401) {
+        showToast("Could not load notification settings; using local preferences.", "error");
+      }
       setNotif(loadLocalNotif());
       setNotifLoaded(true);
     })();
     return () => { active = false; };
-  }, []);
+  }, [showToast]);
 
   async function persistNotif(next: NotificationSettings) {
     setNotif(next);
     saveLocalNotif(next);
     setNotifSaving(true);
-    try {
-      await fetch("/api/me/notification-settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next),
-      });
-      // 401 is fine (logged out) — local fallback already saved.
-    } catch { /* local fallback already saved */ }
-    finally { setNotifSaving(false); }
+    const res = await updateMyNotificationSettings(next, { skipAuthRedirect: true });
+    if (res.error && res.error.status !== 401) {
+      showToast("Saved on this device; could not sync to your account.", "error");
+    }
+    setNotifSaving(false);
   }
 
   async function updateNotif(patch: Partial<NotificationSettings>) {
@@ -146,10 +146,13 @@ export default function SettingsPage() {
     await persistNotif(next);
   }
 
-  async function updateChannel<K extends NotifKey>(key: K, patch: Partial<NotificationSettings[K]>) {
+  async function updateChannel<K extends NotifKey>(
+    key: K,
+    patch: Partial<NotificationChannelPrefs> & { timing?: ReminderTiming; mode?: NoticeBoardMode },
+  ) {
     const next = mergeNotificationSettings({ ...notif, [key]: { ...(notif[key] as any), ...patch } });
-    // If enabling push for any type, request permission.
-    if ((patch as any).push === true || (patch as any).masterEnabled === true) {
+    // Ask for browser permission only when push notifications are enabled by flag and turned on.
+    if (features.pushNotifications && patch.push === true) {
       const perm = await registerPush();
       if (perm === "denied") showToast("Notifications are blocked in your browser settings.", "error");
       if (perm === "unsupported") showToast("Push isn't supported in this browser. In-app banners still work.", "info");
@@ -158,7 +161,7 @@ export default function SettingsPage() {
   }
 
   async function onMasterToggle(v: boolean) {
-    if (v) {
+    if (v && features.pushNotifications) {
       const perm = await registerPush();
       if (perm === "denied") { showToast("Notifications blocked in browser settings.", "error"); }
       if (perm === "unsupported") { showToast("Push not supported here. You can still use in-app banners. On iOS, install the app to the home screen for push.", "info"); }
@@ -167,7 +170,7 @@ export default function SettingsPage() {
   }
 
   async function handleSignOut() {
-    try { await fetch("/api/auth/logout", { method: "POST" }); } catch {}
+    await logout();
     try { localStorage.setItem("iedc_signed_out", "1"); } catch {}
     showToast("Signed out.", "success");
     router.push("/profile");
@@ -175,26 +178,25 @@ export default function SettingsPage() {
   }
 
   async function handleDeleteAccount() {
+    if (!isAccountDeletionEnabled(features)) return;
     if (deleteText.trim().toUpperCase() !== "DELETE") return;
     setDeleting(true);
-    try {
-      // TODO(server): implement DELETE /api/me (account deletion) and real auth revocation.
-      const res = await fetch("/api/me", { method: "DELETE" });
-      if (res.ok || res.status === 404 || res.status === 405) {
-        try { localStorage.setItem("iedc_signed_out", "1"); } catch {}
-        showToast("Account deletion requested. (Server deletion TODO)", "info");
-        setShowDeleteConfirm(false);
-        setDeleteText("");
-        router.push("/");
-        router.refresh();
-        return;
+    const res = await deleteMyAccount();
+    setDeleting(false);
+    if (res.error) {
+      if (res.error.status === 401) {
+        showToast("Please sign in and try again.", "error");
+      } else {
+        showToast(res.error.message || "Could not delete account. Please contact IEDC.", "error");
       }
-      showToast("Could not delete account. Please contact IEDC.", "error");
-    } catch {
-      showToast("Network error. Please try again.", "error");
-    } finally {
-      setDeleting(false);
+      return;
     }
+    try { localStorage.setItem("iedc_signed_out", "1"); } catch {}
+    showToast("Account deleted.", "success");
+    setShowDeleteConfirm(false);
+    setDeleteText("");
+    router.push("/");
+    router.refresh();
   }
 
   function sendFeedback() {
@@ -204,6 +206,10 @@ export default function SettingsPage() {
   }
 
   const channel = (key: NotifKey) => notif[key] as NotificationChannelPrefs & { timing?: ReminderTiming; mode?: NoticeBoardMode };
+  const notificationsOn = isNotificationsUiEnabled(features);
+  const pushOn = features.pushNotifications;
+  const inAppOn = features.inAppNotifications;
+  const accountDeletionOn = isAccountDeletionEnabled(features);
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -257,7 +263,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Notifications */}
+      {/* Notifications (only when an in-app or push flag is enabled) */}
+      {notificationsOn ? (
       <section className="card" style={{ padding: 18 }}>
         <h2 style={sectionTitle}>Notifications</h2>
         <p style={sectionHint}>
@@ -272,6 +279,7 @@ export default function SettingsPage() {
         <div style={{ marginTop: 8, opacity: notif.masterEnabled ? 1 : 0.6 }}>
           {NOTIF_ITEMS.map((item) => {
             const c = channel(item.key);
+            const channelChecked = (pushOn && c.push) || (inAppOn && c.inApp);
             return (
               <div key={item.key} style={{ padding: "14px 0", borderBottom: "1px solid var(--border)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -279,14 +287,27 @@ export default function SettingsPage() {
                     <div style={{ fontSize: 14, color: "var(--text)", fontWeight: 600 }}>{item.label}</div>
                     <div className="muted" style={{ fontSize: 12, marginTop: 3, lineHeight: 1.5 }}>{item.hint}</div>
                   </div>
-                  <Toggle checked={c.push || c.inApp} onChange={(v) => void updateChannel(item.key, { push: v, inApp: v })} label={`${item.label} enabled`} />
+                  <Toggle
+                    checked={channelChecked}
+                    onChange={(v) =>
+                      void updateChannel(item.key, {
+                        push: pushOn ? v : false,
+                        inApp: inAppOn ? v : false,
+                      })
+                    }
+                    label={`${item.label} enabled`}
+                  />
                 </div>
 
-                {(c.push || c.inApp) ? (
+                {channelChecked ? (
                   <div style={{ marginTop: 10, display: "grid", gap: 8, paddingLeft: 4 }}>
                     <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 13 }}>
-                      <label style={checkLabel}><input type="checkbox" checked={c.push} onChange={(e) => void updateChannel(item.key, { push: e.target.checked })} /> Push</label>
-                      <label style={checkLabel}><input type="checkbox" checked={c.inApp} onChange={(e) => void updateChannel(item.key, { inApp: e.target.checked })} /> In-app banner</label>
+                      {pushOn ? (
+                        <label style={checkLabel}><input type="checkbox" checked={c.push} onChange={(e) => void updateChannel(item.key, { push: e.target.checked })} /> Push</label>
+                      ) : null}
+                      {inAppOn ? (
+                        <label style={checkLabel}><input type="checkbox" checked={c.inApp} onChange={(e) => void updateChannel(item.key, { inApp: e.target.checked })} /> In-app banner</label>
+                      ) : null}
                       <label style={checkLabel}><input type="checkbox" checked={c.sound} onChange={(e) => void updateChannel(item.key, { sound: e.target.checked })} /> Sound</label>
                       <label style={checkLabel}><input type="checkbox" checked={c.vibrate} onChange={(e) => void updateChannel(item.key, { vibrate: e.target.checked })} /> Vibrate</label>
                     </div>
@@ -335,11 +356,14 @@ export default function SettingsPage() {
               </label>
             </div>
           ) : null}
-          <p className="muted" style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.6 }}>
-            iPhone/iPad: web push works only after you install IEDC TEC CONNECT to the Home Screen (Share → Add to Home Screen), then enable notifications. {/* TODO(push): VAPID + server push subscription */}
-          </p>
+          {pushOn ? (
+            <p className="muted" style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.6 }}>
+              iPhone/iPad: web push works only after you install IEDC TEC CONNECT to the Home Screen (Share → Add to Home Screen), then enable notifications. {/* TODO(push): VAPID + server push subscription */}
+            </p>
+          ) : null}
         </div>
       </section>
+      ) : null}
 
       {/* Games */}
       <section className="card" style={{ padding: 18 }}>
@@ -367,6 +391,7 @@ export default function SettingsPage() {
             <span aria-hidden="true" style={{ color: "var(--text-muted)" }}>→</span>
           </button>
 
+          {accountDeletionOn ? (
           <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12, marginTop: 4 }}>
             <p style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600, color: "var(--danger)" }}>Danger zone</p>
             {!showDeleteConfirm ? (
@@ -377,7 +402,7 @@ export default function SettingsPage() {
               <div style={{ padding: 12, borderRadius: 12, border: "1px solid color-mix(in srgb, var(--danger) 30%, var(--border))", background: "color-mix(in srgb, var(--danger) 5%, var(--surface))" }}>
                 <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: "var(--text)" }}>Confirm account deletion</p>
                 <p className="muted" style={{ margin: "6px 0 10px", fontSize: 13, lineHeight: 1.6 }}>
-                  This will request deletion of your account. This action cannot be undone. Type <strong>DELETE</strong> to confirm.
+                  This deletes your profile, registrations, certificates, and ideas. This action cannot be undone. Type <strong>DELETE</strong> to confirm.
                 </p>
                 <input className="input" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} placeholder="Type DELETE" aria-label="Type DELETE to confirm" style={{ maxWidth: 260 }} />
                 <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
@@ -389,6 +414,7 @@ export default function SettingsPage() {
               </div>
             )}
           </div>
+          ) : null}
         </div>
       </section>
 
@@ -410,7 +436,9 @@ export default function SettingsPage() {
           </button>
         </div>
         <p className="muted" style={{ margin: "12px 0 0", fontSize: 12 }}>
-          Notification settings sync to your account when signed in (local fallback when signed out). {/* TODO: real push delivery pipeline */}
+          {notificationsOn
+            ? "Notification settings sync to your account when signed in (local fallback when signed out)."
+            : "Notifications are not enabled in this build."}
         </p>
       </section>
     </div>

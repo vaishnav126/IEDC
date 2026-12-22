@@ -4,8 +4,9 @@ import { ADMIN_POSTS, getCurrentUser, jsonError, requireRole } from "../../../..
 import { notifyUsers } from "../../../../lib/notifications";
 import { isIsoDate } from "../../../../lib/utils";
 import { optionalBoolean, optionalCapacity, optionalString } from "../../../../lib/validate";
+import { recordAudit } from "../../../../lib/audit-store";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 async function getId(ctx: Ctx) { return (await ctx.params).id; }
 
 export async function GET(request: Request, ctx: Ctx) {
@@ -80,6 +81,14 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (poster.value !== undefined || posterUrl.value !== undefined) event.posterUrl = nextPoster || undefined;
   if (fee !== undefined) event.fee = fee;
   event.updatedAt = new Date().toISOString();
+  recordAudit({
+    actor: auth.user,
+    type: "event",
+    action: "update_event",
+    summary: `Updated event "${event.title}"`,
+    targetId: event.id,
+    targetType: "event",
+  });
 
   // Notify registered users about event changes (time/venue/cancellation/registrationOpen etc).
   try {
@@ -106,6 +115,14 @@ export async function DELETE(request: Request, ctx: Ctx) {
   const idx = mockEvents.findIndex((e) => e.id === id);
   if (idx === -1) return jsonError("Event not found.", 404);
   // TODO(DB): cascade/handle registrations.
-  mockEvents.splice(idx, 1);
+  const [removed] = mockEvents.splice(idx, 1);
+  recordAudit({
+    actor: auth.user,
+    type: "event",
+    action: "delete_event",
+    summary: `Deleted event "${removed?.title ?? id}"`,
+    targetId: id,
+    targetType: "event",
+  });
   return NextResponse.json({ data: { ok: true } });
 }

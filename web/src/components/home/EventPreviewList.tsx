@@ -5,6 +5,7 @@ import type { Event } from "../../lib/types";
 import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
 import { StatusBadge } from "../ui/StatusBadge";
 import { EventRegisterButton, type EventWithRegistration } from "../events/EventRegisterButton";
+import { features } from "../../config/features";
 
 type Props = {
   events: EventWithRegistration[];
@@ -110,7 +111,9 @@ export function EventPreviewList({ events, error, onEventChange }: Props) {
                     <Link href={`/events/${event.id}`} style={{ fontWeight: 600, color: "var(--accent)" }}>
                       View details
                     </Link>
-                    <span className="muted" style={{ fontSize: 12 }}>{(typeof event.fee === "number" && event.fee > 0) ? `Fee: ₹${event.fee}` : "Free"}</span>
+                    {features.paidEvents ? (
+                      <span className="muted" style={{ fontSize: 12 }}>{(typeof event.fee === "number" && event.fee > 0) ? `Fee: ₹${event.fee}` : "Free"}</span>
+                    ) : null}
                   </div>
                   <EventRegisterButton event={event} compact onChange={onEventChange} />
                 </div>

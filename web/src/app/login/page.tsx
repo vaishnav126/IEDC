@@ -4,12 +4,14 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login } from "../../lib/api";
+import { safeNextPath } from "../../lib/utils";
 import { syncLocalGamesToServer } from "../../lib/games-client";
+import { Logo } from "../../components/ui/Logo";
 
 function LoginInner() {
   const router = useRouter();
   const search = useSearchParams();
-  const next = search.get("next") || "/profile";
+  const next = safeNextPath(search.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -33,6 +35,10 @@ function LoginInner() {
   return (
     <div style={{ maxWidth: 520, margin: "0 auto", display: "grid", gap: 16 }}>
       <section className="card" style={{ padding: 24 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <Logo size={36} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--accent)" }}>IEDC TEC CONNECT</span>
+        </div>
         <p className="muted" style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em" }}>ACCOUNT</p>
         <h1 style={{ margin: "8px 0 6px", fontSize: 30 }}>Sign in</h1>
         <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>Sign in to register for events and manage your IEDC TEC CONNECT account.</p>
@@ -52,7 +58,7 @@ function LoginInner() {
           Don&apos;t have an account? <Link href={`/signup?next=${encodeURIComponent(next)}`} style={{ color: "var(--accent)" }}>Create one</Link>
         </p>
         <p className="muted" style={{ margin: "8px 0 0", fontSize: 12, lineHeight: 1.6 }}>
-          Auth is wired through the API client (mock mode works now). TODO(backend): real college/Google sign-in.
+          Sign-in uses the IEDC API client; mock mode is available for local and demo builds. Real college/Google sign-in is planned with the backend.
         </p>
       </section>
     </div>

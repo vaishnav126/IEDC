@@ -88,6 +88,7 @@ export interface Registration {
   rollNo: string;
   department: string;
   year: string;
+  college?: string;
   semester?: string;
   answers?: Record<string, string>;
   /** "registered" kept for legacy; free events become "confirmed", paid become "pending_payment" until paid. */
@@ -122,6 +123,8 @@ export interface Certificate {
   issuedAt?: string; // ISO
   certificateUrl?: string;
   status: CertificateStatus;
+  /** Optional link back to the registration that earned it (mock). */
+  registrationId?: string;
 }
 
 export type ContactGroup = "faculty" | "student_lead" | "team" | "general";
@@ -184,6 +187,43 @@ export interface ImportantNotice {
   expiresAt?: string; // ISO
   createdAt: string; // ISO
   updatedAt?: string; // ISO
+}
+
+export interface QuoteOverride {
+  text: string;
+  attribution: string;
+  startsAt?: string; // ISO
+  endsAt?: string; // ISO
+  updatedAt: string; // ISO
+}
+
+export type AuditType =
+  | "notice"
+  | "event"
+  | "registration"
+  | "attendance"
+  | "certificate"
+  | "contact"
+  | "btech"
+  | "user"
+  | "idea"
+  | "game"
+  | "important_notice"
+  | "quote"
+  | "account";
+
+/** Audit log entry for admin activity. Mock in-memory store; TODO(DB): audit_log table. */
+export interface AuditEntry {
+  id: string;
+  type: AuditType;
+  action: string;
+  summary: string;
+  actorId?: string;
+  actorName?: string;
+  targetId?: string;
+  targetType?: string;
+  meta?: Record<string, unknown>;
+  createdAt: string; // ISO
 }
 
 export type ReminderTiming = "1d" | "1h" | "both";

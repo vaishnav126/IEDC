@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ADMIN_POSTS, requireRole } from "../../../../../../lib/auth";
 import { gamesRepo } from "../../../../../../lib/repos/games";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
 /** GET /api/admin/games/:id/scores?limit=50 (admin) - recent scores for moderation */
 export async function GET(request: Request, ctx: Ctx) {

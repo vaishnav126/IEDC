@@ -9,8 +9,19 @@ export const metadata = {
   description: siteConfig.description,
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon-placeholder.svg",
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/logo.svg", type: "image/svg+xml" },
+    ],
+    apple: "/icon-192.png",
   },
+};
+
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#C23F0C",
 };
 
 const themeInitScript = `

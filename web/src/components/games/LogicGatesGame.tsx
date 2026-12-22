@@ -10,6 +10,7 @@ import { getGameRecord, getGameStats, recordGameResult, saveGameState } from "..
 import { LOGIC_LEVELS, evaluateCircuit, type LogicLevel, type GateType } from "../../config/logic-gates";
 
 const GAME_ID = "logic-gates";
+const EMPTY_INPUTS: Record<string, 0 | 1> = {};
 
 type Persisted = {
   levelIndex: number;
@@ -37,22 +38,30 @@ export function LogicGatesGame() {
 
   const level: LogicLevel = LOGIC_LEVELS[levelIndex];
 
-  // load
+  // load (deferred a tick so state restoration happens after mount, avoiding sync setState in effect)
   useEffect(() => {
-    const rec = getGameRecord(GAME_ID);
-    const st = rec.state as Persisted | undefined;
-    if (st) {
-      if (typeof st.levelIndex === "number" && st.levelIndex >= 0 && st.levelIndex < LOGIC_LEVELS.length) setLevelIndex(st.levelIndex);
-      if (Array.isArray(st.completed)) {
-        const clean = st.completed.filter((x) => typeof x === "string");
-        setCompleted(clean);
-        if (clean.length === LOGIC_LEVELS.length) submittedRef.current = true;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      const rec = getGameRecord(GAME_ID);
+      const st = rec.state as Persisted | undefined;
+      if (st) {
+        if (typeof st.levelIndex === "number" && st.levelIndex >= 0 && st.levelIndex < LOGIC_LEVELS.length) setLevelIndex(st.levelIndex);
+        if (Array.isArray(st.completed)) {
+          const clean = st.completed.filter((x) => typeof x === "string");
+          setCompleted(clean);
+          if (clean.length === LOGIC_LEVELS.length) submittedRef.current = true;
+        }
+        if (st.inputsByLevel && typeof st.inputsByLevel === "object") setInputsByLevel(st.inputsByLevel);
+        if (st.choicesByLevel && typeof st.choicesByLevel === "object") setChoicesByLevel(st.choicesByLevel);
       }
-      if (st.inputsByLevel && typeof st.inputsByLevel === "object") setInputsByLevel(st.inputsByLevel);
-      if (st.choicesByLevel && typeof st.choicesByLevel === "object") setChoicesByLevel(st.choicesByLevel);
-    }
-    setStats(getGameStats(GAME_ID));
-    hydratedRef.current = true;
+      setStats(getGameStats(GAME_ID));
+      hydratedRef.current = true;
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   // persist
@@ -72,7 +81,7 @@ export function LogicGatesGame() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [levelIndex, completed, inputsByLevel, choicesByLevel]);
 
-  const inputValues = inputsByLevel[level.id] || {};
+  const inputValues = useMemo(() => inputsByLevel[level.id] ?? EMPTY_INPUTS, [inputsByLevel, level.id]);
   const choiceValue = (choicesByLevel[level.id] as GateType | undefined) || (level.choice?.options[0] ?? undefined);
 
   const evalResult = useMemo(() => evaluateCircuit(level, inputValues, choiceValue), [level, inputValues, choiceValue]);

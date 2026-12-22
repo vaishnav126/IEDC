@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Event } from "../../../lib/types";
-import { formatDateTime, isRegistrationOpen } from "../../../lib/utils";
+import { formatDateTime, isRegistrationOpen, registrationClosedReason } from "../../../lib/utils";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { EventRegisterButton, type EventWithRegistration } from "../../../components/events/EventRegisterButton";
+import { getEvent } from "../../../lib/api";
+import { features } from "../../../config/features";
 
 function pad2(n: number) { return String(n).padStart(2, "0"); }
 function toIcsDate(iso: string) {
@@ -54,30 +56,35 @@ export default function EventDetailsPage() {
   const [event, setEvent] = useState<EventWithRegistration | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "not_found" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      setState("not_found");
+      return;
+    }
     let active = true;
     (async () => {
       setState("loading");
-      try {
-        const res = await fetch(`/api/events/${encodeURIComponent(id)}`, { cache: "no-store" });
-        const json = (await res.json().catch(() => ({}))) as { data?: EventWithRegistration; error?: { message?: string } };
-        if (!active) return;
-        if (res.status === 404) { setState("not_found"); return; }
-        if (!res.ok || !json.data) throw new Error(json.error?.message || "Could not load event.");
-        setEvent(json.data);
-        setState("ready");
-      } catch (e) {
-        if (!active) return;
-        setError(e instanceof Error ? e.message : "Could not load event.");
+      setError(null);
+      const res = await getEvent(id);
+      if (!active) return;
+      if (res.error) {
+        if (res.error.status === 404) {
+          setState("not_found");
+          return;
+        }
+        setError(res.error.message || "Could not load event.");
         setState("error");
+        return;
       }
+      setEvent(res.data);
+      setState("ready");
     })();
     return () => { active = false; };
-  }, [id]);
+  }, [id, reloadKey]);
 
-  if (state === "loading") return <div className="card" style={{ padding: 20 }}><p className="muted">Loading event...</p></div>;
+  if (state === "loading") return <div className="card" style={{ padding: 20 }}><p className="muted" style={{ margin: 0 }}>Loading event...</p></div>;
   if (state === "not_found") {
     return (
       <div className="card" style={{ padding: 20 }}>
@@ -89,16 +96,19 @@ export default function EventDetailsPage() {
   }
   if (state === "error" || !event) {
     return (
-      <div className="card" style={{ padding: 20 }}>
+      <div className="card" style={{ padding: 20 }} role="alert">
         <h1 style={{ marginTop: 0 }}>Could not load event</h1>
-        <p className="muted" style={{ color: "var(--danger)" }}>{error}</p>
-        <button className="btn btn-primary" onClick={() => window.location.reload()}>Try again</button>
+        <p className="muted" style={{ color: "var(--danger)" }}>{error || "Please try again."}</p>
+        <button type="button" className="btn btn-primary" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
       </div>
     );
   }
 
   const open = isRegistrationOpen(event);
+  const closedReason = registrationClosedReason(event);
   const full = typeof event.capacity === "number" && typeof event.registeredCount === "number" && event.registeredCount >= event.capacity;
+  const pendingPayment =
+    features.paidEvents && event.registrationStatus === "pending_payment";
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -109,7 +119,7 @@ export default function EventDetailsPage() {
             {event.type || "Event"}
           </span>
           <StatusBadge status={open ? "open" : "closed"} />
-          {event.registered ? <span className="status-pill status-open">{event.registrationStatus === "pending_payment" ? "Payment pending" : "Registered"}</span> : null}
+          {event.registered ? <span className={`status-pill ${pendingPayment ? "status-warn" : "status-open"}`}>{pendingPayment ? "Payment pending" : "Registered"}</span> : null}
         </div>
         <h1 style={{ margin: "10px 0 8px", fontSize: 30, lineHeight: 1.2 }}>{event.title}</h1>
         <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>{event.description}</p>
@@ -123,8 +133,11 @@ export default function EventDetailsPage() {
           <Info label="Mode" value={event.mode || "Offline"} />
           <Info label="Registration deadline" value={formatDateTime(event.registrationDeadline || event.startAt || event.date)} />
           <Info label="Capacity" value={typeof event.capacity === "number" ? `${event.registeredCount ?? 0} / ${event.capacity} registered` : "Open capacity"} />
-          <Info label="Fee" value={(typeof event.fee === "number" && event.fee > 0) ? `Rs. ${event.fee}` : "Free"} />
+          {features.paidEvents ? (
+            <Info label="Fee" value={(typeof event.fee === "number" && event.fee > 0) ? `Rs. ${event.fee}` : "Free"} />
+          ) : null}
           {full && !event.registered ? <Info label="Availability" value="This event is full." /> : null}
+          {closedReason && !event.registered && !full ? <Info label="Registration" value={closedReason} /> : null}
         </div>
 
         <div style={{ marginTop: 18, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>

@@ -3,18 +3,19 @@ import { mockIdeas, mockUsers } from "../../../../lib/mock-data";
 import { notifyUsers } from "../../../../lib/notifications";
 import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
 import { optionalString } from "../../../../lib/validate";
+import { recordAudit } from "../../../../lib/audit-store";
 import type { IdeaStatus } from "../../../../lib/types";
 
-type Ctx = { params: Promise<{ id: string }> | { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 async function getId(ctx: Ctx) { return (await ctx.params).id; }
 
 const VALID_STATUSES: IdeaStatus[] = ["new", "reviewing", "accepted", "declined"];
 
-export async function GET(_request: Request, ctx: Ctx) {
-  // Admin-only detail view (aligns with idea review).
-  // If you want owners to see their own, add owner-or-admin check.
+export async function GET(request: Request, ctx: Ctx) {
+  // Admin-only detail view (aligns with idea review). Owners use GET /api/ideas/mine.
+  const auth = await requireRole(request, ADMIN_POSTS);
+  if (!auth.ok) return auth.response;
   const id = await getId(ctx);
-  // Public-ish detail not specified; keep admin-gated via GET /api/ideas. Return 404 for simplicity.
   const idea = mockIdeas.find((i) => i.id === id);
   if (!idea) return jsonError("Idea not found.", 404);
   return NextResponse.json({ data: idea });
@@ -45,6 +46,15 @@ export async function PATCH(request: Request, ctx: Ctx) {
   idea.status = statusRaw as IdeaStatus;
   if (reviewNote.value !== undefined) idea.reviewNote = reviewNote.value;
   idea.updatedAt = new Date().toISOString();
+  recordAudit({
+    actor: auth.user,
+    type: "idea",
+    action: "update_idea_status",
+    summary: `Set idea "${idea.title}" to ${idea.status}`,
+    targetId: idea.id,
+    targetType: "idea",
+    meta: { status: idea.status },
+  });
   // Notify the idea owner about status update (respects their notification settings/quiet hours).
   try {
     const owner = mockUsers.find((u) => u.id === idea.createdBy);

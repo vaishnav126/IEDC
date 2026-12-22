@@ -1,15 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import type { Idea, IdeaStatus } from "../../lib/types";
 import { formatDateTime } from "../../lib/utils";
 import { useToast } from "../../components/ui/ToastProvider";
+import { createIdea, listMyIdeas } from "../../lib/api";
 
 const STATUS_LABEL: Record<IdeaStatus, string> = {
   new: "New",
   reviewing: "Reviewing",
   accepted: "Accepted",
   declined: "Declined",
+};
+
+const STATUS_HELP: Record<IdeaStatus, string> = {
+  new: "Submitted — waiting for the IEDC team to review it.",
+  reviewing: "The IEDC team is reviewing your idea.",
+  accepted: "Accepted! The IEDC team will reach out with next steps.",
+  declined: "Not accepted this time. Check any note from the team below.",
 };
 
 function statusTone(status: IdeaStatus) {
@@ -31,28 +40,26 @@ export default function IdeasPage() {
   const [error, setError] = useState<string | null>(null);
   const [authNeeded, setAuthNeeded] = useState(false);
 
-  async function loadMine() {
+  const loadMine = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const res = await fetch("/api/ideas/mine", { cache: "no-store" });
-      if (res.status === 401) {
+    const res = await listMyIdeas();
+    if (res.error) {
+      if (res.error.status === 401) {
         setAuthNeeded(true);
         setMine([]);
-        return;
+      } else {
+        setError(res.error.message || "Could not load your ideas.");
       }
-      const json = (await res.json().catch(() => ({}))) as { data?: Idea[]; error?: { message?: string } };
-      if (!res.ok) throw new Error(json.error?.message || "Could not load your ideas.");
-      setAuthNeeded(false);
-      setMine(Array.isArray(json.data) ? json.data : []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load your ideas.");
-    } finally {
       setLoading(false);
+      return;
     }
-  }
+    setAuthNeeded(false);
+    setMine(Array.isArray(res.data) ? res.data : []);
+    setLoading(false);
+  }, []);
 
-  useEffect(() => { void loadMine(); }, []);
+  useEffect(() => { void loadMine(); }, [loadMine]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,31 +70,22 @@ export default function IdeasPage() {
     if (d.length < 10) { showToast("Please describe your idea (min 10 characters).", "error"); return; }
 
     setSubmitting(true);
-    try {
-      const res = await fetch("/api/ideas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: t, description: d }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { data?: Idea; error?: { message?: string } };
-      if (res.status === 401) {
+    const res = await createIdea({ title: t, description: d });
+    if (res.error) {
+      if (res.error.status === 401) {
         setAuthNeeded(true);
         showToast("Please sign in to submit an idea.", "error");
-        return;
+      } else {
+        showToast(res.error.message || "Could not submit idea.", "error");
       }
-      if (!res.ok || !json.data) {
-        showToast(json.error?.message || "Could not submit idea.", "error");
-        return;
-      }
-      setMine((prev) => [json.data as Idea, ...prev]);
-      setTitle("");
-      setDescription("");
-      showToast("Idea submitted. Thank you!", "success");
-    } catch {
-      showToast("Network error. Please try again.", "error");
-    } finally {
       setSubmitting(false);
+      return;
     }
+    setMine((prev) => [res.data, ...prev]);
+    setTitle("");
+    setDescription("");
+    showToast("Idea submitted. Thank you!", "success");
+    setSubmitting(false);
   }
 
   return (
@@ -96,7 +94,7 @@ export default function IdeasPage() {
         <p className="muted" style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em" }}>IEDC IDEA BIN</p>
         <h1 style={{ margin: "8px 0 6px", fontSize: 30, lineHeight: 1.2 }}>Idea Bin</h1>
         <p className="muted" style={{ margin: 0, maxWidth: 700, lineHeight: 1.7 }}>
-          Share an idea with the IEDC team. Keep it short and clear — you can track its status here.
+          Share an idea with the IEDC team. Keep it short and clear — you can track its status and any review notes here.
         </p>
       </section>
 
@@ -108,7 +106,7 @@ export default function IdeasPage() {
           <div style={{ marginTop: 14, padding: 14, borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-soft)" }}>
             <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Sign in to submit and track ideas</p>
             <p className="muted" style={{ margin: "6px 0 10px", fontSize: 13 }}>You can still draft your idea, but sign-in is required to submit.</p>
-            <a className="btn btn-primary" href="/profile?next=%2Fideas">Sign in</a>
+            <Link className="btn btn-primary" href="/login?next=%2Fideas">Sign in</Link>
           </div>
         ) : null}
 
@@ -143,15 +141,21 @@ export default function IdeasPage() {
         </div>
 
         {loading ? (
-          <p className="muted" style={{ marginTop: 14 }}>Loading…</p>
+          <p className="muted" style={{ marginTop: 14, marginBottom: 0 }}>Loading…</p>
+        ) : authNeeded ? (
+          <div style={{ marginTop: 14, padding: "18px 4px", textAlign: "center", border: "1px dashed var(--border)", borderRadius: 12, background: "var(--bg-soft)" }}>
+            <p style={{ margin: 0, fontWeight: 600 }}>Sign in to see your ideas</p>
+            <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>Your submissions and their review status will appear here.</p>
+          </div>
         ) : error ? (
-          <div style={{ marginTop: 14 }}>
-            <p style={{ margin: 0, color: "var(--danger)", fontSize: 14 }}>{error}</p>
+          <div role="alert" style={{ marginTop: 14 }}>
+            <p style={{ margin: "0 0 10px", color: "var(--danger)", fontSize: 14 }}>{error}</p>
+            <button type="button" className="btn btn-primary" onClick={() => void loadMine()}>Try again</button>
           </div>
         ) : mine.length === 0 ? (
           <div style={{ marginTop: 14, padding: "18px 4px", textAlign: "center", border: "1px dashed var(--border)", borderRadius: 12, background: "var(--bg-soft)" }}>
             <p style={{ margin: 0, fontWeight: 600 }}>No ideas yet</p>
-            <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>Your submitted ideas will appear here with their status.</p>
+            <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>Your submitted ideas will appear here with their status and review notes.</p>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
@@ -164,8 +168,20 @@ export default function IdeasPage() {
                   </div>
                   <span className={`status-pill ${statusTone(idea.status)}`}>{STATUS_LABEL[idea.status]}</span>
                 </div>
+                <p className="muted" style={{ margin: "10px 0 0", fontSize: 13, lineHeight: 1.5 }}>
+                  {STATUS_HELP[idea.status]}
+                </p>
+                {idea.reviewNote ? (
+                  <div style={{ marginTop: 10, padding: 10, borderRadius: 10, border: "1px solid color-mix(in srgb, var(--accent) 25%, var(--border))", background: "var(--surface)" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--accent)" }}>
+                      Note from IEDC team
+                    </div>
+                    <p style={{ margin: "4px 0 0", fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{idea.reviewNote}</p>
+                  </div>
+                ) : null}
                 <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
                   Submitted {formatDateTime(idea.createdAt)}
+                  {idea.updatedAt && idea.updatedAt !== idea.createdAt ? ` · Updated ${formatDateTime(idea.updatedAt)}` : ""}
                 </div>
               </article>
             ))}

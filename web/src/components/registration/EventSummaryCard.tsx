@@ -1,23 +1,16 @@
 import type { Event } from "../../lib/types";
-import { formatDateTime, isRegistrationOpen } from "../../lib/utils";
+import { formatDateTime, isRegistrationOpen, registrationClosedReason } from "../../lib/utils";
 
 export function EventSummaryCard({ event }: { event: Event }) {
   const open = isRegistrationOpen(event);
-  const deadlinePassed = event.registrationDeadline ? new Date(event.registrationDeadline).getTime() < Date.now() : false;
-  const full =
-    typeof event.capacity === "number" &&
-    typeof event.registeredCount === "number" &&
-    event.registeredCount >= event.capacity;
-
-  const statusLabel = !event.registrationOpen
-    ? "Closed"
-    : deadlinePassed
-      ? "Deadline passed"
-      : full
-        ? "Full"
-        : open
-          ? "Open for registration"
-          : "Closed";
+  const closedReason = registrationClosedReason(event);
+  const statusLabel = open
+    ? "Open for registration"
+    : /full/i.test(closedReason || "")
+      ? "Full"
+      : /deadline/i.test(closedReason || "")
+        ? "Deadline passed"
+        : "Closed";
 
   const statusTone = open
     ? { bg: "color-mix(in srgb, var(--success) 12%, transparent)", color: "var(--success)", border: "color-mix(in srgb, var(--success) 30%, var(--border))" }
