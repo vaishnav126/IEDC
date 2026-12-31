@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminGuard } from "./AdminGuard";
+import { ADMIN_POSTS } from "../../config/roles";
 
 type Me = { id: string; name: string; post?: string };
 
@@ -44,7 +45,7 @@ const ADMIN_CARDS: AdminCard[] = [
     href: "/admin/users",
     title: "Manage Users",
     description:
-      "List users and filter by post. Only faculty coordinators can change a user's post.",
+      "List users and filter by post. Only the admin can change a user's post.",
   },
   {
     href: "/admin/quote",
@@ -97,7 +98,9 @@ export default function AdminHomePage() {
   }, []);
 
   const post = me?.post || "";
-  const cards = ADMIN_CARDS.filter((card) => !(card.facultyOnly && post !== "faculty_coordinator"));
+  const cards = ADMIN_CARDS.filter(
+    (card) => !(card.facultyOnly && !(ADMIN_POSTS as readonly string[]).includes(post)),
+  );
 
   return (
     <AdminGuard>
@@ -146,8 +149,7 @@ export default function AdminHomePage() {
         </nav>
 
         <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-          Admin access: student leads and faculty coordinators. User post changes require a faculty
-          coordinator account (student leads see a read-only user list).
+          Admin access: signed-in admin account only. User post changes are restricted to admin.
         </p>
       </div>
     </AdminGuard>

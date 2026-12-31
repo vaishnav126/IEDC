@@ -1,5 +1,7 @@
 # Local env (do not commit secrets)
 .env*.local
+# Local persistent data and uploaded files (do not commit)
+.local-data/
 # Next.js
 .next/
 out/

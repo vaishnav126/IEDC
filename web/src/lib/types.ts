@@ -1,4 +1,4 @@
-export type Post = "student" | "student_lead" | "faculty_coordinator";
+﻿export type Post = "student" | "student_lead" | "faculty_coordinator" | "admin";
 export type Role = "student" | "admin"; // legacy; use `post` for content permissions
 
 export interface User {
@@ -251,3 +251,4 @@ export interface NotificationSettings {
   };
   updatedAt?: string; // ISO
 }
+

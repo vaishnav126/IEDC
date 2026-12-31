@@ -8,6 +8,8 @@ import { deleteCertificatesForUser } from "../../../lib/certificate-store";
 import { deleteNotificationSettings } from "../../../lib/notification-store";
 import { recordAudit } from "../../../lib/audit-store";
 import { isActiveRegistrationStatus } from "../../../lib/content-rules";
+import { isReservedAdminEmail, isReservedAdminName } from "../../../lib/admin-identity";
+import { SESSION_COOKIE_NAME } from "../../../lib/server/session";
 
 /**
  * GET /api/me (auth required)
@@ -28,6 +30,9 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
+  if (auth.user.post === "admin" || isReservedAdminEmail(auth.user.email)) {
+    return jsonError("The admin account cannot be edited via profile endpoints.", 403);
+  }
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return jsonError("Invalid JSON body.", 400);
@@ -37,6 +42,9 @@ export async function PATCH(request: Request) {
     return jsonError("post/role cannot be changed via this endpoint.", 403);
   }
   if ("email" in body) {
+    if (typeof body.email === "string" && isReservedAdminEmail(body.email)) {
+      return jsonError("That email is reserved for the admin account.", 403);
+    }
     return jsonError("Email comes from your sign-in account and cannot be changed here.", 400);
   }
 
@@ -58,6 +66,9 @@ export async function PATCH(request: Request) {
   // TODO(DB): persist. Never update post/role/email from client input.
   if (name.value !== undefined) {
     if (name.value.length < 2) return jsonError("name is too short.", 400);
+    if (isReservedAdminName(name.value)) {
+      return jsonError("That name is reserved for the admin account.", 403);
+    }
     auth.user.name = name.value;
   }
   if (college.value !== undefined) auth.user.college = college.value;
@@ -68,6 +79,10 @@ export async function PATCH(request: Request) {
   }
   if (phone.value !== undefined) auth.user.phone = phone.value;
   if (typeof showOnLeaderboard === "boolean") (auth.user as any).showOnLeaderboard = showOnLeaderboard;
+
+  // Persist to the mock user store so subsequent requests see updated profile fields.
+  const userIdx = mockUsers.findIndex((u) => u.id === auth.user.id);
+  if (userIdx >= 0) mockUsers[userIdx] = { ...auth.user };
 
   // Keep leaderboard privacy/display cache in sync immediately.
   rememberGamesUser(auth.user);
@@ -84,6 +99,9 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
+  if (auth.user.post === "admin" || isReservedAdminEmail(auth.user.email)) {
+    return jsonError("The admin account cannot be deleted.", 403);
+  }
   const userId = auth.user.id;
 
   let registrationsRemoved = 0;
@@ -132,6 +150,7 @@ export async function DELETE(request: Request) {
       cleared: { registrations: registrationsRemoved, certificates: certificatesRemoved, ideas: ideasRemoved },
     },
   });
+  res.cookies.set(SESSION_COOKIE_NAME, "", { path: "/", maxAge: 0 });
   for (const name of ["session", "token", "auth_token", "next-auth.session-token"]) {
     res.cookies.set(name, "", { path: "/", maxAge: 0 });
   }

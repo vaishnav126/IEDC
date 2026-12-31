@@ -6,6 +6,7 @@ import { AdminGuard } from "../AdminGuard";
 import { getMe, listUsers, updateUserPost, type Me } from "../../../lib/api";
 import type { Post, User } from "../../../lib/types";
 import { useToast } from "../../../components/ui/ToastProvider";
+import { ADMIN_POSTS } from "../../../config/roles";
 
 const POSTS: { value: Post; label: string }[] = [
   { value: "student", label: "Student" },
@@ -18,7 +19,7 @@ function postLabel(post: string) {
 }
 
 function isAdminPost(post: string) {
-  return post === "student_lead" || post === "faculty_coordinator";
+  return (ADMIN_POSTS as readonly string[]).includes(post);
 }
 
 export default function AdminUsersPage() {
@@ -75,7 +76,7 @@ export default function AdminUsersPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [confirming]);
 
-  const canChangePosts = me?.post === "faculty_coordinator";
+  const canChangePosts = me?.post === "admin";
   const facultyCount = users.filter((u) => u.post === "faculty_coordinator").length;
 
   const q = query.trim().toLowerCase();
@@ -136,10 +137,10 @@ export default function AdminUsersPage() {
         </div>
         <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>
           {canChangePosts
-            ? "As a faculty coordinator you can change a user's post. Changes take effect immediately in mock data."
-            : "Read-only view. Only faculty coordinators can change user posts."}{" "}
-          Admin access requires a student lead or faculty coordinator post; at least one faculty
-          coordinator must always remain.
+            ? "As admin you can change a user's post. Changes take effect immediately in mock data."
+            : "Read-only view. Only the admin can change user posts."}{" "}
+          Admin access requires the signed-in admin account; at least one faculty coordinator must
+          always remain.
         </p>
 
         {actionError ? (
@@ -214,8 +215,7 @@ export default function AdminUsersPage() {
             </label>
           </div>
           <p className="muted" style={{ margin: "10px 0 0", fontSize: 12 }}>
-            Showing {filtered.length} of {users.length} users · {facultyCount} faculty coordinator
-            {facultyCount === 1 ? "" : "s"}.
+            Showing {filtered.length} of {users.length} users · {facultyCount} faculty coordinator{facultyCount === 1 ? "" : "s"}.
           </p>
         </section>
 
@@ -261,11 +261,8 @@ export default function AdminUsersPage() {
                           {postLabel(u.post)}
                         </span>
                       </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 4, overflowWrap: "anywhere" }}>
-                        {u.email}
-                        {u.rollNo ? ` · ${u.rollNo}` : ""}
-                        {u.department ? ` · ${u.department}` : ""}
-                        {u.semester ? ` · ${u.semester}` : ""}
+                                            <div className="muted" style={{ fontSize: 12, marginTop: 4, overflowWrap: "anywhere" }}>
+                        {u.email}{u.rollNo ? ` · ${u.rollNo}` : ""}{u.department ? ` · ${u.department}` : ""}{u.semester ? ` · ${u.semester}` : ""}
                       </div>
                       <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
                         ID: {u.id}

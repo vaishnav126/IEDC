@@ -1,23 +1,20 @@
 import { NextResponse } from "next/server";
-import { mockUser } from "./mock-data";
+import { mockAdminUser, mockUsers } from "./mock-data";
 import type { Post, User } from "./types";
+import { verifySessionToken, readCookieValue, SESSION_COOKIE_NAME } from "./server/session";
+import { isReservedAdminEmail, normalizeEmail } from "./server/admin-auth";
 
 /**
- * Auth helpers (scaffold).
+ * Server-side auth.
  *
- * REAL IMPLEMENTATION (TODO T2/T0):
- * - Derive the current user from a verified server-side session/JWT cookie.
- * - Load the user record (including `post`) from the DB.
- * - NEVER trust client-sent role/post fields.
+ * Sessions are signed HTTP-only cookies (SESSION_SECRET) issued by
+ * /api/auth/login and /api/auth/signup. The `post` claim comes from the verified
+ * server-side session / user record; client-sent role/post headers are ignored.
  *
- * Scaffold behavior:
- * - If `x-iedc-user-id` header is absent, we treat the request as the mock session user
- *   (to keep local scaffold usable). Return 401 by switching AUTH_STUB_ALLOW_MOCK=false.
- * - To simulate unauthenticated in dev, send header `x-iedc-unauthenticated: 1`.
- * - To simulate role, DO NOT use client role headers in real code; this stub only supports
- *   unauthenticated simulation. Role comes from the server-side user record.
+ * AUTH_STUB_ALLOW_MOCK is OFF: no implicit mock user. Header
+ * `x-iedc-unauthenticated: 1` forces an unauthenticated request (test helper).
  */
-const AUTH_STUB_ALLOW_MOCK = true;
+export const AUTH_STUB_ALLOW_MOCK = false;
 
 export type AuthResult =
   | { ok: true; user: User }
@@ -28,14 +25,27 @@ export function jsonError(message: string, status = 400, extra?: Record<string, 
 }
 
 export async function getCurrentUser(request: Request): Promise<User | null> {
-  // TODO(T2): verify session cookie/JWT and fetch user from DB.
   if (request.headers.get("x-iedc-unauthenticated") === "1") return null;
 
-  // Example of real shape:
-  // const session = await readSession(request); if (!session) return null;
-  // return await db.user.findUnique({ where: { id: session.userId } });
-  if (AUTH_STUB_ALLOW_MOCK) return mockUser;
-  return null;
+  const token = readCookieValue(request.headers.get("cookie"), SESSION_COOKIE_NAME);
+  const session = verifySessionToken(token);
+  if (!session) return null;
+
+  // Only the reserved admin email backed by a signed `admin` session is admin.
+  if (isReservedAdminEmail(session.email) && session.post === "admin") {
+    return {
+      ...mockAdminUser,
+      id: session.uid || mockAdminUser.id,
+      name: session.name || mockAdminUser.name,
+    };
+  }
+
+  // For all other users, the server-side user record is authoritative.
+  const existing = mockUsers.find(
+    (u) => u.id === session.uid && normalizeEmail(u.email) === normalizeEmail(session.email),
+  );
+  if (!existing) return null;
+  return { ...existing };
 }
 
 export async function requireAuth(request: Request): Promise<AuthResult> {
@@ -59,5 +69,6 @@ export async function requireRole(request: Request, roles: Post[]): Promise<Auth
   return auth;
 }
 
-export const ADMIN_POSTS: Post[] = ["student_lead", "faculty_coordinator"];
-export const FACULTY_ONLY: Post[] = ["faculty_coordinator"];
+/** Only `admin` can open /admin, call admin APIs, or change posts. */
+export const ADMIN_POSTS: Post[] = ["admin"];
+export const FACULTY_ONLY: Post[] = ["admin"];

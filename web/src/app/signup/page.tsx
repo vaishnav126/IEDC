@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signup } from "../../lib/api";
-import { safeNextPath } from "../../lib/utils";
+import { isValidEmail, safeNextPath } from "../../lib/utils";
+import { isReservedAdminEmail, isReservedAdminName } from "../../lib/admin-identity";
 import { syncLocalGamesToServer } from "../../lib/games-client";
 import { Logo } from "../../components/ui/Logo";
 
@@ -24,7 +25,9 @@ function SignupInner() {
     e.preventDefault();
     setError("");
     if (name.trim().length < 2) { setError("Enter your full name."); return; }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Enter a valid email address."); return; }
+    if (isReservedAdminName(name)) { setError("That name is reserved for the admin account."); return; }
+    if (!isValidEmail(email)) { setError("Enter a valid email address."); return; }
+    if (isReservedAdminEmail(email)) { setError("That email is reserved for the admin account."); return; }
     if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
     const cleanPhone = phone.replace(/[\s-]/g, "");
     if (cleanPhone && !/^(\+91)?[6-9]\d{9}$/.test(cleanPhone)) { setError("Enter a valid Indian mobile number (10 digits, optional +91)."); return; }

@@ -29,6 +29,8 @@ export type MenuItem = {
   icon: string;
   /** When true, the item requires auth-aware label/behavior (sign in vs sign out). */
   authAction?: "sign-in-out";
+  /** When true, only the signed-in admin sees this item. */
+  adminOnly?: boolean;
 };
 
 /**
@@ -124,6 +126,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { key: "settings", label: "Settings", href: "/settings", icon: "settings" },
   { key: "my-events", label: "Registered Events", href: "/my-events", icon: "list-checks" },
   { key: "certificates", label: "Certificates", href: "/certificates", icon: "badge-check" },
+  { key: "admin", label: "Admin Panel", href: "/admin", icon: "shield", adminOnly: true },
   { key: "auth", label: "Sign in", href: "/login", icon: "log-in", authAction: "sign-in-out" },
 ];
 

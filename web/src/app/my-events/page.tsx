@@ -166,7 +166,7 @@ function MyEventsPageInner() {
                         Certificate:{" "}
                         {certAvailable && cert ? (
                           <Link href={`/certificates/${encodeURIComponent(cert.id)}`} style={{ color: "var(--accent)", fontWeight: 600 }}>
-                            Available — view
+                            Available - view
                           </Link>
                         ) : cert && cert.status === "processing" ? (
                           "Processing"

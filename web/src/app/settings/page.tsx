@@ -268,7 +268,7 @@ export default function SettingsPage() {
       <section className="card" style={{ padding: 18 }}>
         <h2 style={sectionTitle}>Notifications</h2>
         <p style={sectionHint}>
-          Choose what you want to be notified about. {notifSaving ? "Saving…" : "Saved per account when signed in; locally when signed out."}
+          Choose what you want to be notified about. {notifSaving ? "Saving..." : "Saved per account when signed in; locally when signed out."}
         </p>
         <div style={rows}>
           <Row label="Master notifications" hint="Turn all notifications on or off.">

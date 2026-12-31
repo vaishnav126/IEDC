@@ -203,7 +203,7 @@ function EventsPageInner() {
 
 export default function EventsPage() {
   return (
-    <Suspense fallback={<div className="card" style={{ padding: 20 }}><p className="muted">Loading events…</p></div>}>
+    <Suspense fallback={<div className="card" style={{ padding: 20 }}><p className="muted">Loading events...</p></div>}>
       <EventsPageInner />
     </Suspense>
   );

@@ -23,6 +23,7 @@ import {
   mockNotices,
   mockRegistrations,
   mockCertificates,
+  mockUsers,
 } from "./mock-data";
 import { setFlashToast } from "./flash-toast";
 
@@ -88,6 +89,7 @@ async function request<T>(
     const method = (init?.method || "GET").toUpperCase();
     const res = await fetch(url(path), {
       ...init,
+      credentials: "include",
       headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
       cache: init?.cache ?? "no-store",
     });
@@ -237,25 +239,8 @@ export type Me = {
 };
 
 export async function getMe(opts: RequestOptions = {}): Promise<ApiResult<Me>> {
-  const res = await request<Me>("/api/me", undefined, opts);
-  if (res.data) return res;
-  if (USE_MOCKS) {
-    if (typeof window === "undefined") return res;
-    if (localStorage.getItem("iedc_signed_out") === "1") {
-      return { error: { message: "Not signed in", status: 401 } };
-    }
-    return ok({
-      id: "stu_001",
-      name: localStorage.getItem("iedc_name") || "Student Name",
-      email: localStorage.getItem("iedc_email") || "student@college.edu",
-      phone: localStorage.getItem("iedc_phone") || "",
-      college: localStorage.getItem("iedc_college") || "Thejus Engineering College",
-      semester: localStorage.getItem("iedc_semester") || "S6",
-      post: "student",
-      role: "student",
-    });
-  }
-  return res;
+  // Session is a signed HTTP-only cookie; the server is the only source of identity/role.
+  return request<Me>("/api/me", undefined, opts);
 }
 
 export type UpdateMePayload = {
@@ -298,26 +283,12 @@ export async function login(payload: {
   email: string;
   password: string;
 }): Promise<ApiResult<{ user: Me }>> {
-  // PROPOSED: POST /api/auth/login
   const res = await request<{ user: Me }>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  if (res.data) return res;
-  if (USE_MOCKS) {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("iedc_signed_out", "0");
-      localStorage.setItem("iedc_email", payload.email);
-    }
-    return ok({
-      user: {
-        id: "stu_001",
-        name: "Student Name",
-        email: payload.email,
-        post: "student",
-        role: "student",
-      },
-    });
+  if (res.data && typeof window !== "undefined") {
+    localStorage.removeItem("iedc_signed_out");
   }
   return res;
 }
@@ -329,43 +300,22 @@ export async function signup(payload: {
   phone?: string;
   consentAcceptedAt?: string;
 }): Promise<ApiResult<{ user: Me }>> {
-  // PROPOSED: POST /api/auth/signup
   const res = await request<{ user: Me }>("/api/auth/signup", {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  if (res.data) return res;
-  if (USE_MOCKS) {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("iedc_signed_out", "0");
-      localStorage.setItem("iedc_email", payload.email);
-      localStorage.setItem("iedc_name", payload.name);
-      if (payload.phone) localStorage.setItem("iedc_phone", payload.phone);
-      localStorage.setItem(
-        "iedc_consent_accepted_at",
-        payload.consentAcceptedAt || new Date().toISOString(),
-      );
-    }
-    return ok({
-      user: {
-        id: "stu_001",
-        name: payload.name,
-        email: payload.email,
-        phone: payload.phone,
-        post: "student",
-        role: "student",
-      },
-    });
+  if (res.data && typeof window !== "undefined") {
+    localStorage.removeItem("iedc_signed_out");
   }
   return res;
 }
 
 export async function logout(): Promise<ApiResult<{ ok: true }>> {
   const res = await request<{ ok: true }>("/api/auth/logout", { method: "POST" });
-  if (typeof window !== "undefined" && USE_MOCKS) {
-    localStorage.setItem("iedc_signed_out", "1");
+  if (res.data) {
+    if (typeof window !== "undefined") localStorage.setItem("iedc_signed_out", "1");
+    return ok({ ok: true });
   }
-  if (res.data || USE_MOCKS) return ok({ ok: true });
   return res;
 }
 
@@ -538,7 +488,10 @@ export async function deleteBTechResource(id: string): Promise<ApiResult<{ ok: t
 
 // ---------------- Admin: users ----------------
 export async function listUsers(): Promise<ApiResult<User[]>> {
-  return request<User[]>("/api/users");
+  const res = await request<User[]>("/api/users");
+  if (res.data) return res;
+  if (USE_MOCKS) return ok([...mockUsers]);
+  return res;
 }
 export async function updateUserPost(id: string, post: Post): Promise<ApiResult<User>> {
   return request<User>(`/api/users/${encodeURIComponent(id)}/post`, {

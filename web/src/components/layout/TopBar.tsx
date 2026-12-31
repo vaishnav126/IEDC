@@ -31,6 +31,7 @@ export function TopBar({ userName }: TopBarProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean>(false);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [resolvedName, setResolvedName] = useState<string | undefined>(userName);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -43,6 +44,7 @@ export function TopBar({ userName }: TopBarProps) {
       if (readSignedOutHint()) {
         if (!active) return;
         setSignedIn(false);
+        setIsAdmin(false);
         setResolvedName(undefined);
         setAuthChecked(true);
         return;
@@ -52,15 +54,18 @@ export function TopBar({ userName }: TopBarProps) {
         if (!active) return;
         if (!res.data) {
           setSignedIn(false);
+          setIsAdmin(false);
           setResolvedName(undefined);
         } else {
           const name = res.data.name;
           setSignedIn(!!res.data.id || !!name);
+          setIsAdmin(res.data.post === "admin" || res.data.role === "admin");
           setResolvedName(name || userName);
         }
       } catch {
         if (!active) return;
         setSignedIn(false);
+        setIsAdmin(false);
         setResolvedName(undefined);
       } finally {
         if (active) setAuthChecked(true);
@@ -110,6 +115,7 @@ export function TopBar({ userName }: TopBarProps) {
       }
       writeSignedOutHint(true);
       setSignedIn(false);
+      setIsAdmin(false);
       setResolvedName(undefined);
       router.push("/profile");
       router.refresh();
@@ -190,7 +196,7 @@ export function TopBar({ userName }: TopBarProps) {
                   padding: 6,
                 }}
               >
-                {MENU_ITEMS.map((item) => {
+                {MENU_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
                   const isAuth = item.authAction === "sign-in-out";
                   const label = isAuth ? (signedIn ? "Sign out" : "Sign in") : item.label;
                   const icon = isAuth ? (signedIn ? "log-out" : "log-in") : item.icon;
@@ -339,6 +345,13 @@ function MenuItemIcon({ icon }: { icon: string }) {
           <circle cx="12" cy="9" r="5" />
           <path d="m9 9 2 2 4-4" />
           <path d="M8 13.5 7 22l5-2 5 2-1-8.5" />
+        </svg>
+      );
+    case "shield":
+      return (
+        <svg {...common}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+          <path d="m9 12 2 2 4-4" />
         </svg>
       );
     case "log-in":

@@ -1,3 +1,4 @@
+import { isReservedAdminEmail } from "./admin-identity";
 import type { Event } from "./types";
 
 export function cn(...classes: Array<string | false | null | undefined>) {
@@ -68,6 +69,8 @@ export function isRegistrationOpen(event: RegistrationWindowEvent) {
 }
 
 export function isValidEmail(email: string) {
+  // Allow standard emails plus the reserved admin login email (`admin@iedctec`).
+  if (isReservedAdminEmail(email)) return true;
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 

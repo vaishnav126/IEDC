@@ -1,3 +1,4 @@
+import { ADMIN_EMAIL, ADMIN_NAME, ADMIN_USER_ID } from "./admin-identity";
 import type {
   BTechResource,
   Certificate,
@@ -21,7 +22,17 @@ export const mockUser: User = {
   semester: "S6",
   college: "Thejus Engineering College",
   role: "student",
-  post: "faculty_coordinator", // mock as admin-capable for local testing; real auth derives this
+  post: "student",
+  createdAt: "2026-01-01T00:00:00+05:30",
+};
+
+/** Reserved admin identity; authenticated only via signed session cookie. */
+export const mockAdminUser: User = {
+  id: ADMIN_USER_ID,
+  name: ADMIN_NAME,
+  email: ADMIN_EMAIL,
+  role: "admin",
+  post: "admin",
   createdAt: "2026-01-01T00:00:00+05:30",
 };
 

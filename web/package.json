@@ -10,15 +10,20 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
     "test:games": "node scripts/run-games-tests.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:migrate:dry": "node scripts/migrate.mjs --dry-run",
+    "db:health": "node -e \"fetch('http://localhost:3000/api/admin/db-health').then(r=>r.text()).then(console.log).catch(console.error)\""
   },
   "dependencies": {
     "next": "16.5.3",
+    "pg": "^8.13.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "20.14.10",
+    "@types/pg": "^8.11.11",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "eslint": "9.39.5",

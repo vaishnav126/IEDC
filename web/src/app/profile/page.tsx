@@ -13,6 +13,7 @@ const POST_LABELS: Record<string, string> = {
   student: "Student",
   student_lead: "Student Lead",
   faculty_coordinator: "Faculty Coordinator",
+  admin: "Admin",
 };
 
 function postLabel(post?: string) {
@@ -169,7 +170,7 @@ function ProfilePageInner() {
     return (
       <div className="card" style={{ padding: 20 }}>
         <h1 style={{ marginTop: 0 }}>Profile</h1>
-        <p className="muted">Loading your profile…</p>
+        <p className="muted">Loading your profile...</p>
       </div>
     );
   }

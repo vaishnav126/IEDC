@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { login } from "../../lib/api";
-import { safeNextPath } from "../../lib/utils";
+import { isValidEmail, safeNextPath } from "../../lib/utils";
 import { syncLocalGamesToServer } from "../../lib/games-client";
 import { Logo } from "../../components/ui/Logo";
 
@@ -20,8 +20,8 @@ function LoginInner() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setError("Enter a valid email address."); return; }
-    if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
+    if (!isValidEmail(email)) { setError("Enter a valid email address."); return; }
+    if (!password) { setError("Enter your password."); return; }
     setBusy(true);
     const res = await login({ email: email.trim(), password });
     setBusy(false);
