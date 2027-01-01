@@ -99,7 +99,7 @@ export default function AdminEventRegistrationsPage() {
   }
 
   return (
-    <AdminGuard>
+    <AdminGuard section="registrations">
       <div style={{ display: "grid", gap: 16 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <h1 style={{ margin: 0, flex: "1 1 220px", fontSize: 28 }}>Registrations</h1>

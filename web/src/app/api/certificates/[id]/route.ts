@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireAuth } from "../../../../lib/auth";
+import { jsonError, requireAuth } from "../../../../lib/auth";
 import { findCertificateById } from "../../../../lib/certificate-store";
 import { mockEvents } from "../../../../lib/mock-data";
+import { canAccessSection } from "../../../../config/roles";
 
 type Ctx = { params: Promise<{ id: string }> };
 async function getId(ctx: Ctx) {
@@ -10,9 +11,7 @@ async function getId(ctx: Ctx) {
 
 /**
  * GET /api/certificates/:id (auth required)
- * MOCK: returns a certificate for the printable /certificates/:id page.
- * Visible to the certificate owner and to admins (student_lead / faculty_coordinator).
- * TODO(DB): load certificate + event + verified owner/session from the database.
+ * Visible to the certificate owner and to admin-panel roles with certificates access.
  */
 export async function GET(request: Request, ctx: Ctx) {
   const auth = await requireAuth(request);
@@ -21,8 +20,8 @@ export async function GET(request: Request, ctx: Ctx) {
   const certificate = findCertificateById(id);
   if (!certificate) return jsonError("Certificate not found.", 404);
   const isOwner = certificate.studentId === auth.user.id;
-  const isAdmin = ADMIN_POSTS.includes(auth.user.post);
-  if (!isOwner && !isAdmin) {
+  const isAdminViewer = canAccessSection(auth.user.post, "certificates");
+  if (!isOwner && !isAdminViewer) {
     return jsonError("You do not have permission to view this certificate.", 403);
   }
   const event = mockEvents.find((e) => e.id === certificate.eventId) ?? null;

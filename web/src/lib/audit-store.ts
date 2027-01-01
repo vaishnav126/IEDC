@@ -1,4 +1,4 @@
-import type { AuditEntry, AuditType } from "./types";
+import type { AuditEntry, AuditType, Post } from "./types";
 
 /**
  * In-memory admin audit log (MOCK). TODO(DB): persist to audit_log table.
@@ -7,8 +7,15 @@ import type { AuditEntry, AuditType } from "./types";
 let entries: AuditEntry[] = [];
 let seq = 0;
 
+export type AuditActor = {
+  id?: string;
+  name?: string;
+  post?: Post;
+  email?: string;
+} | null;
+
 export type AuditInput = {
-  actor?: { id?: string; name?: string } | null;
+  actor?: AuditActor;
   type: AuditType;
   action: string;
   summary: string;
@@ -29,6 +36,8 @@ export function recordAudit(input: AuditInput): AuditEntry {
     summary: input.summary,
     actorId: input.actor?.id,
     actorName: input.actor?.name,
+    actorPost: input.actor?.post,
+    actorEmail: input.actor?.email,
     targetId: input.targetId,
     targetType: input.targetType,
     meta: input.meta,

@@ -15,9 +15,7 @@ import { resolveDataStoreConfig, resolveFileStorageConfig } from "./service-conf
 import { createSupabaseDataStore } from "./supabase-data-store";
 
 declare global {
-  // eslint-disable-next-line no-var
   var __iedcDataStore: { key: string; store: DataStore } | undefined;
-  // eslint-disable-next-line no-var
   var __iedcFileStorage: { key: string; storage: FileStorage } | undefined;
 }
 

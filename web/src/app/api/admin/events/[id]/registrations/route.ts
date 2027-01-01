@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../../lib/auth";
 import { mockEvents, mockRegistrations } from "../../../../../../lib/mock-data";
 import { summarizeRegistrations } from "../../../../../../lib/content-rules";
 
@@ -14,7 +14,7 @@ async function getId(ctx: Ctx) {
  * (including cancelled) with summary counts. Search/status filters happen client-side.
  */
 export async function GET(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "registrations");
   if (!auth.ok) return auth.response;
   const eventId = await getId(ctx);
   const event = mockEvents.find((e) => e.id === eventId);

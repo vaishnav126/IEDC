@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../lib/auth";
 import {
   deleteContact,
   updateContact,
@@ -17,7 +17,7 @@ async function getId(ctx: Ctx) {
  * MOCK: partial update of a contact (including group reassignment and reorder).
  */
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "contacts");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -30,7 +30,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (!updated) return jsonError("Contact not found.", 404);
 
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "contact",
     action: "update_contact",
     summary: `Updated contact "${updated.name}"`,
@@ -45,13 +45,13 @@ export async function PATCH(request: Request, ctx: Ctx) {
  * MOCK: removes a contact from memory.
  */
 export async function DELETE(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "contacts");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const ok = deleteContact(id);
   if (!ok) return jsonError("Contact not found.", 404);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "contact",
     action: "delete_contact",
     summary: `Deleted contact ${id}`,

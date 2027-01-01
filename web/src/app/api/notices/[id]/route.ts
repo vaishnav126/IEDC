@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mockNotices } from "../../../../lib/mock-data";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../lib/auth";
 import { optionalBoolean, optionalString } from "../../../../lib/validate";
 import { recordAudit } from "../../../../lib/audit-store";
 
@@ -19,7 +19,7 @@ export async function GET(_request: Request, ctx: Ctx) {
 }
 
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "notices");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const notice = mockNotices.find((n) => n.id === id);
@@ -43,7 +43,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (pinned.value !== undefined) notice.pinned = pinned.value;
   notice.updatedAt = new Date().toISOString();
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "notice",
     action: "update_notice",
     summary: `Updated notice "${notice.title}"`,
@@ -54,7 +54,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
 }
 
 export async function DELETE(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "notices");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const idx = mockNotices.findIndex((n) => n.id === id);
@@ -62,7 +62,7 @@ export async function DELETE(request: Request, ctx: Ctx) {
   // TODO(DB): delete.
   const [removed] = mockNotices.splice(idx, 1);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "notice",
     action: "delete_notice",
     summary: `Deleted notice "${removed?.title ?? id}"`,

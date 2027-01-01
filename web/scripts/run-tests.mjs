@@ -67,6 +67,23 @@ const rootFiles = [
   "app/api/admin/quote/route.ts",
   "app/api/ideas/route.ts",
   "app/api/ideas/[id]/route.ts",
+  "app/api/admin/audit/route.ts",
+  "app/api/admin/btech/resources/route.ts",
+  "app/api/admin/btech/resources/[id]/route.ts",
+  "app/api/admin/certificates/route.ts",
+  "app/api/admin/certificates/[id]/route.ts",
+  "app/api/admin/events/[id]/attendance/route.ts",
+  "app/api/admin/events/[id]/certificates/route.ts",
+  "app/api/admin/events/[id]/registrations/route.ts",
+  "app/api/admin/games/[id]/leaderboard/reset/route.ts",
+  "app/api/admin/games/[id]/scores/route.ts",
+  "app/api/admin/games/[id]/scores/[scoreId]/route.ts",
+  "app/api/admin/important-notice/route.ts",
+  "app/api/admin/important-notice/[id]/route.ts",
+  "app/api/users/route.ts",
+  "app/api/notices/route.ts",
+  "app/api/notices/[id]/route.ts",
+  "app/api/events/[id]/route.ts",
 ].map((rel) => path.join(srcRoot, rel));
 
 rmSync(outDir, { recursive: true, force: true });

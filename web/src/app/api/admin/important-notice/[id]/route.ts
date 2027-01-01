@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../lib/auth";
 import { deactivateImportantNotice } from "../../../../../lib/important-notice-store";
 import { recordAudit } from "../../../../../lib/audit-store";
 
@@ -11,13 +11,13 @@ async function getId(ctx: Ctx) { return (await ctx.params).id; }
  * Deactivates the important notice (keeps record; banner stops showing).
  */
 export async function DELETE(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "important_notice");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const data = deactivateImportantNotice(id);
   if (!data) return jsonError("Important notice not found.", 404);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "important_notice",
     action: "deactivate_important_notice",
     summary: `Turned off important notice banner: "${data.message.slice(0, 80)}"`,

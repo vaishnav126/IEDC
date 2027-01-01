@@ -406,6 +406,15 @@ Notes: ?Real route? means a Next.js route handler exists. ?Real store? means per
 
 ## Auth and roles
 
+> **RBAC update (verified):** single permission table is `web/src/config/roles.ts` (`ADMIN_SECTION_PERMISSIONS`). Server enforces via `requirePermission(section)` (`web/src/lib/auth.ts`); UI uses same table (`AdminGuard`, nav, dashboard). Signed session cookie identifies user; for non-admin users the server re-reads post from the user store on every request (demotion takes effect immediately). Proxy gates `/admin` on signed-in session only; APIs/page guards are authoritative.
+>
+> | Section | Allowed posts |
+> |---|---|
+> | events, notices, ideas, important_notice, games, registrations, attendance, certificates, contacts, btech, quote, activity_log | admin, faculty_coordinator, student_lead |
+> | users (post management), db_health | admin only |
+>
+> Post management is admin-only (`GET /api/users`, `PATCH /api/users/:id/post`); assignable posts: student/student_lead/faculty_coordinator only; reserved admin protected; last faculty coordinator cannot be demoted; audit records actor + old/new post.
+
 ### How sign-in works now
 - There are **no real auth backend routes** (`/api/auth/login`, `/api/auth/signup` missing). `web/src/lib/api.ts` returns mock success payloads when `NEXT_PUBLIC_USE_MOCKS` is not `false`.
 - `web/src/lib/auth.ts` `getCurrentUser()` returns `mockUsers[0]` by default (or selected by `x-user-id`/`x-user-post` header). This means server APIs behave as if a mock user is signed in unless real auth is wired.

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mockEvents, mockRegistrations, mockUsers } from "../../../../lib/mock-data";
-import { ADMIN_POSTS, getCurrentUser, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, getCurrentUser, jsonError, requirePermission } from "../../../../lib/auth";
 import { notifyUsers } from "../../../../lib/notifications";
 import { isIsoDate } from "../../../../lib/utils";
 import { optionalBoolean, optionalCapacity, optionalString } from "../../../../lib/validate";
@@ -21,7 +21,7 @@ export async function GET(request: Request, ctx: Ctx) {
 }
 
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "events");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const event = mockEvents.find((e) => e.id === id);
@@ -82,7 +82,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (fee !== undefined) event.fee = fee;
   event.updatedAt = new Date().toISOString();
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "event",
     action: "update_event",
     summary: `Updated event "${event.title}"`,
@@ -109,7 +109,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
 }
 
 export async function DELETE(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "events");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const idx = mockEvents.findIndex((e) => e.id === id);
@@ -117,7 +117,7 @@ export async function DELETE(request: Request, ctx: Ctx) {
   // TODO(DB): cascade/handle registrations.
   const [removed] = mockEvents.splice(idx, 1);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "event",
     action: "delete_event",
     summary: `Deleted event "${removed?.title ?? id}"`,

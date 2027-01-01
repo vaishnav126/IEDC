@@ -87,7 +87,7 @@ export default function AdminNoticesPage() {
   }
 
   return (
-    <AdminGuard>
+    <AdminGuard section="notices">
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16 }}>
         <h1 style={{ margin: 0, flex: 1 }}>Manage Notices</h1>
         <button type="button" onClick={() => router.push("/admin")}>Back</button>

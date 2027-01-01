@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, requireRole } from "../../../lib/auth";
-import { mockUsers } from "../../../lib/mock-data";
+import { requirePermission } from "../../../lib/auth";
+import { listManagedUsers } from "../../../lib/server/user-store";
 
 /**
- * GET /api/users (admin: student_lead | faculty_coordinator)
- * MOCK: lists every mock user for the admin user-management screen.
- * Only faculty_coordinator may later change posts via PATCH /api/users/:id/post.
+ * GET /api/users (admin only - post management)
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "users");
   if (!auth.ok) return auth.response;
-  const data = [...mockUsers].sort((a, b) => a.name.localeCompare(b.name));
+  const data = await listManagedUsers();
   return NextResponse.json({ data });
 }

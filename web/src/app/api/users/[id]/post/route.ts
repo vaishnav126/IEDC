@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { mockUsers } from "../../../../../lib/mock-data";
-import { FACULTY_ONLY, jsonError, requireRole } from "../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../lib/auth";
 import { recordAudit } from "../../../../../lib/audit-store";
 import { wouldRemoveLastFacultyCoordinator } from "../../../../../lib/content-rules";
-import { ADMIN_USER_ID, isReservedAdminEmail, isReservedAdminPost } from "../../../../../lib/admin-identity";
+import { ADMIN_USER_ID, isReservedAdminEmail, isReservedAdminIdentity, isReservedAdminPost } from "../../../../../lib/admin-identity";
+import { ASSIGNABLE_POSTS } from "../../../../../config/roles";
+import { getManagedUserById, listManagedUsers, updateManagedUserPost } from "../../../../../lib/server/user-store";
 import type { Post } from "../../../../../lib/types";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -11,15 +12,23 @@ async function getId(ctx: Ctx) { return (await ctx.params).id; }
 
 /** PATCH /api/users/:id/post (admin only) */
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, FACULTY_ONLY);
+  const auth = await requirePermission(request, "users");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
+
   if (id === ADMIN_USER_ID) {
     return jsonError("The admin account's post cannot be changed.", 403);
   }
-  const user = mockUsers.find((u) => u.id === id);
-  if (!user) return jsonError("User not found.", 404);
-  if (isReservedAdminEmail(user.email)) {
+
+  const user = await getManagedUserById(id);
+  if (!user) {
+    // If a spoofed record existed with reserved identity, still block.
+    if (id === ADMIN_USER_ID) {
+      return jsonError("The admin account's post cannot be changed.", 403);
+    }
+    return jsonError("User not found.", 404);
+  }
+  if (isReservedAdminEmail(user.email) || user.post === "admin" || user.id === ADMIN_USER_ID || isReservedAdminIdentity({ email: user.email, name: user.name })) {
     return jsonError("The admin account's post cannot be changed.", 403);
   }
 
@@ -29,29 +38,29 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (isReservedAdminPost(post)) {
     return jsonError("The admin post is reserved.", 403);
   }
-  const allowed: Post[] = ["student", "student_lead", "faculty_coordinator"];
-  if (typeof post !== "string" || !allowed.includes(post as Post)) {
+  if (typeof post !== "string" || !(ASSIGNABLE_POSTS as readonly string[]).includes(post)) {
     return jsonError("post must be one of: student, student_lead, faculty_coordinator.", 400);
   }
 
-  // Guard: at least one faculty coordinator must remain.
-  if (wouldRemoveLastFacultyCoordinator(mockUsers, id, post as Post)) {
+  const allUsers = await listManagedUsers();
+  if (wouldRemoveLastFacultyCoordinator(allUsers, id, post as Post)) {
     return jsonError("At least one faculty coordinator must remain.", 409);
   }
 
-  // TODO(DB): persist. The caller's post was verified server-side by requireRole.
   const previous = user.post;
-  if (previous !== (post as Post)) {
-    user.post = post as Post;
+  const updated = await updateManagedUserPost(id, post as Post);
+  if (!updated) return jsonError("User not found.", 404);
+
+  if (previous !== updated.post) {
     recordAudit({
-      actor: auth.user,
+      actor: actorFromUser(auth.user),
       type: "user",
       action: "change_post",
-      summary: `Changed ${user.name}'s post from ${previous} to ${user.post}`,
-      targetId: user.id,
+      summary: `Changed ${updated.name}'s post from ${previous} to ${updated.post}`,
+      targetId: updated.id,
       targetType: "user",
-      meta: { from: previous, to: user.post },
+      meta: { from: previous, to: updated.post },
     });
   }
-  return NextResponse.json({ data: user });
+  return NextResponse.json({ data: updated });
 }

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminGuard } from "../AdminGuard";
-import { getMe, listUsers, updateUserPost, type Me } from "../../../lib/api";
+import { getMe, listUsers, updateUserPost } from "../../../lib/api";
 import type { Post, User } from "../../../lib/types";
 import { useToast } from "../../../components/ui/ToastProvider";
-import { ADMIN_POSTS } from "../../../config/roles";
+import { ASSIGNABLE_POSTS, canManageUserPosts } from "../../../config/roles";
 
 const POSTS: { value: Post; label: string }[] = [
   { value: "student", label: "Student" },
@@ -18,301 +18,201 @@ function postLabel(post: string) {
   return POSTS.find((p) => p.value === post)?.label || post;
 }
 
-function isAdminPost(post: string) {
-  return (ADMIN_POSTS as readonly string[]).includes(post);
+function isAdminUser(u: Pick<User, "id" | "post" | "email">) {
+  return u.post === "admin" || u.id === "admin" || (u.email || "").toLowerCase() === "admin#iedc@gmail.com";
 }
 
 export default function AdminUsersPage() {
   const { showToast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, setMe] = useState<{ id: string; name: string; post?: Post } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
-  const [postFilter, setPostFilter] = useState("all");
-  const [drafts, setDrafts] = useState<Record<string, Post>>({});
-  const [confirming, setConfirming] = useState<{ user: User; nextPost: Post } | null>(null);
-  const [actionError, setActionError] = useState("");
+  const [filter, setFilter] = useState<"all" | Post>("all");
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ user: User; nextPost: Post } | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const [meRes, usersRes] = await Promise.all([
-        getMe({ skipAuthRedirect: true }),
-        listUsers(),
-      ]);
-      if (!active) return;
-      if (usersRes.error) {
-        setError(usersRes.error.message);
-        setUsers([]);
-      } else {
-        setError("");
-        setUsers(usersRes.data || []);
-        setDrafts({});
-      }
-      setMe(meRes.data ?? null);
-      setLoading(false);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
-
-  function retry() {
+  async function load() {
     setLoading(true);
     setError("");
-    setActionError("");
-    setReloadKey((k) => k + 1);
+    try {
+      const [usersRes, meRes] = await Promise.all([listUsers(), getMe()]);
+      setUsers(usersRes.data || []);
+      const d = meRes.data as any; setMe(d ? { id: d.id, name: d.name, post: d.post } : null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load users.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
+    void load();
+  }, []);
+
+  const canManagePosts = canManageUserPosts(me?.post);
+
+  async function confirmChangePost() {
     if (!confirming) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConfirming(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [confirming]);
-
-  const canChangePosts = me?.post === "admin";
-  const facultyCount = users.filter((u) => u.post === "faculty_coordinator").length;
-
-  const q = query.trim().toLowerCase();
-  const filtered = users.filter((u) => {
-    if (postFilter !== "all" && u.post !== postFilter) return false;
-    if (!q) return true;
-    return `${u.name} ${u.email} ${u.rollNo || ""} ${u.department || ""} ${u.college || ""}`
-      .toLowerCase()
-      .includes(q);
-  });
-
-  function requestChange(user: User) {
-    setActionError("");
-    const nextPost = drafts[user.id] ?? user.post;
-    if (nextPost === user.post) return;
-    if (
-      user.post === "faculty_coordinator" &&
-      nextPost !== "faculty_coordinator" &&
-      facultyCount <= 1
-    ) {
-      setActionError("At least one faculty coordinator must remain. Change another user to faculty coordinator first.");
-      return;
-    }
-    setConfirming({ user, nextPost });
-  }
-
-  async function confirmChange() {
-    if (!confirming || savingId) return;
-    const { user, nextPost } = confirming;
-    setSavingId(user.id);
-    setActionError("");
-    const res = await updateUserPost(user.id, nextPost);
-    setSavingId(null);
-    if (res.error) {
-      setActionError(res.error.message);
-      showToast(res.error.message, "error");
+    const { user: target, nextPost } = confirming;
+    if (isAdminUser(target) || !canManagePosts) return;
+    if (!(ASSIGNABLE_POSTS as readonly string[]).includes(nextPost)) return;
+    if (target.post === nextPost) {
       setConfirming(null);
       return;
     }
-    setUsers((prev) => prev.map((u) => (u.id === user.id ? res.data : u)));
-    setDrafts((prev) => {
-      const next = { ...prev };
-      delete next[user.id];
-      return next;
-    });
-    setConfirming(null);
-    showToast(`Changed ${user.name}'s post to ${postLabel(nextPost)}.`, "success");
+    setSavingId(target.id);
+    try {
+      const res = await updateUserPost(target.id, nextPost);
+      const updated = res.data;
+      if (!updated) throw new Error('No user returned.');
+      setUsers((prev) => prev.map((u) => (u.id === target.id ? { ...u, post: updated.post } : u)));
+      showToast(`${target.name} is now ${postLabel(updated.post)}.`, "success");
+      setConfirming(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not update post.", "error");
+    } finally {
+      setSavingId(null);
+    }
   }
 
+  const visibleUsers = users.filter((u) => {
+    if (filter !== "all" && u.post !== filter) return false;
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    const hay = `${u.name} ${u.email} ${u.department || ""} ${u.year || ""} ${u.rollNo || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
   return (
-    <AdminGuard>
-      <div style={{ display: "grid", gap: 16 }}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <h1 style={{ margin: 0, flex: "1 1 220px", fontSize: 28 }}>Manage Users</h1>
-          <Link href="/admin" className="btn btn-ghost" style={{ minHeight: 38, padding: "8px 12px" }}>
-            Back to admin
-          </Link>
-        </div>
-        <p className="muted" style={{ margin: 0, lineHeight: 1.7 }}>
-          {canChangePosts
-            ? "As admin you can change a user's post. Changes take effect immediately in mock data."
-            : "Read-only view. Only the admin can change user posts."}{" "}
-          Admin access requires the signed-in admin account; at least one faculty coordinator must
-          always remain.
-        </p>
-
-        {actionError ? (
-          <div className="card" role="alert" style={{ padding: 14, borderColor: "var(--danger)" }}>
-            <p style={{ margin: 0, color: "var(--danger)", fontSize: 14 }}>{actionError}</p>
-          </div>
-        ) : null}
-
-        {confirming ? (
-          <section
-            className="card"
-            role="alertdialog"
-            aria-modal="false"
-            aria-labelledby="post-change-title"
-            aria-describedby="post-change-desc"
-            style={{ padding: 16, borderColor: "var(--accent)" }}
-          >
-            <h2 id="post-change-title" style={{ margin: "0 0 6px", fontSize: 16 }}>
-              Confirm post change
-            </h2>
-            <p id="post-change-desc" className="muted" style={{ margin: "0 0 12px", fontSize: 14, lineHeight: 1.6 }}>
-              Change <strong>{confirming.user.name}</strong> ({confirming.user.email}) from{" "}
-              <strong>{postLabel(confirming.user.post)}</strong> to{" "}
-              <strong>{postLabel(confirming.nextPost)}</strong>? This changes what they can manage.
-            </p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                autoFocus
-                disabled={savingId !== null}
-                onClick={() => void confirmChange()}
-              >
-                {savingId ? "Saving..." : "Confirm change"}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={savingId !== null}
-                onClick={() => setConfirming(null)}
-              >
-                Cancel
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        <section className="card" style={{ padding: 16 }}>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
-            <label className="field-label" style={{ flex: "1 1 220px" }}>
-              <span>Search users</span>
-              <input
-                className="input"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Name, email, roll number, department"
-              />
-            </label>
-            <label className="field-label" style={{ minWidth: 190 }}>
-              <span>Filter by post</span>
-              <select
-                className="select"
-                value={postFilter}
-                onChange={(e) => setPostFilter(e.target.value)}
-              >
-                <option value="all">All posts</option>
-                {POSTS.map((p) => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p className="muted" style={{ margin: "10px 0 0", fontSize: 12 }}>
-            Showing {filtered.length} of {users.length} users · {facultyCount} faculty coordinator{facultyCount === 1 ? "" : "s"}.
+    <AdminGuard section="users">
+      <main>
+        <section style={{ padding: "8px 0 24px" }}>
+          <p className="eyebrow">Admin</p>
+          <h1 className="page-title">Manage Users & Posts</h1>
+          <p className="page-subtitle">
+            Only the admin account can assign posts. Roles available: Student, Student Lead, Faculty Coordinator. The reserved admin account cannot be changed.
           </p>
         </section>
 
-        {loading ? (
-          <div className="card" style={{ padding: 20 }}>
-            <p className="muted" style={{ margin: 0 }}>Loading users...</p>
+        <section className="card" style={{ padding: 16, display: "grid", gap: 12, marginBottom: 12 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <Link href="/admin" className="btn-secondary" style={{ textDecoration: "none" }}>Back to Admin</Link>
+            <button type="button" className="btn-secondary" onClick={() => void load()} disabled={loading}>
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+            <span className="muted" style={{ fontSize: 13 }}>{visibleUsers.length} user(s)</span>
           </div>
-        ) : error ? (
-          <div className="card" style={{ padding: 20 }} role="alert">
-            <p style={{ margin: "0 0 6px", color: "var(--danger)", fontWeight: 600 }}>Could not load users</p>
-            <p className="muted" style={{ margin: "0 0 12px" }}>{error}</p>
-            <button type="button" className="btn btn-primary" onClick={retry}>Try again</button>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <label style={{ display: "grid", gap: 6, flex: "1 1 220px" }}>
+              <span className="muted" style={{ fontSize: 13 }}>Search</span>
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Name, email, department..."
+                style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)" }}
+              />
+            </label>
+            <label style={{ display: "grid", gap: 6, width: "min(220px, 100%)" }}>
+              <span className="muted" style={{ fontSize: 13 }}>Filter by post</span>
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as "all" | Post)}
+                style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)" }}
+              >
+                <option value="all">All posts</option>
+                {POSTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </label>
           </div>
-        ) : users.length === 0 ? (
-          <div className="card" style={{ padding: 24, textAlign: "center" }}>
-            <p style={{ margin: 0, fontWeight: 600 }}>No users found</p>
-            <button type="button" className="btn" style={{ marginTop: 12 }} onClick={retry}>Refresh</button>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="card" style={{ padding: 24, textAlign: "center" }}>
-            <p style={{ margin: 0, fontWeight: 600 }}>No matching users</p>
-            <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>
-              Try a different search or post filter.
+
+          {!canManagePosts ? (
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              Post changes are restricted to the admin account.
             </p>
-          </div>
-        ) : (
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
-            {filtered.map((u) => {
-              const draft = drafts[u.id] ?? u.post;
-              const changed = draft !== u.post;
-              const lastFaculty =
-                u.post === "faculty_coordinator" &&
-                draft !== "faculty_coordinator" &&
-                facultyCount <= 1;
+          ) : null}
+        </section>
+
+        {error ? <p style={{ color: "var(--danger)", marginBottom: 12 }}>{error}</p> : null}
+        {loading ? <p className="muted">Loading users...</p> : null}
+
+        {!loading && !error ? (
+          <section style={{ display: "grid", gap: 10 }}>
+            {visibleUsers.map((u) => {
+              const reserved = isAdminUser(u);
               return (
-                <li key={u.id} className="card" style={{ padding: 14 }}>
-                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
-                    <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                        <strong style={{ fontSize: 15 }}>{u.name}</strong>
-                        {me?.id === u.id ? <span className="pill">You</span> : null}
-                        <span className={`status-pill ${isAdminPost(u.post) ? "status-open" : "status-neutral"}`}>
-                          {postLabel(u.post)}
-                        </span>
+                <article key={u.id} className="card" style={{ padding: 14, display: "grid", gap: 10 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "start", flexWrap: "wrap" }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <strong style={{ fontSize: 16 }}>{u.name}</strong>
+                        {me?.id === u.id ? <span className="status-pill status-neutral">You</span> : null}
+                        {reserved ? <span className="status-pill status-neutral">Reserved admin</span> : null}
                       </div>
-                                            <div className="muted" style={{ fontSize: 12, marginTop: 4, overflowWrap: "anywhere" }}>
-                        {u.email}{u.rollNo ? ` · ${u.rollNo}` : ""}{u.department ? ` · ${u.department}` : ""}{u.semester ? ` · ${u.semester}` : ""}
-                      </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-                        ID: {u.id}
+                      <div className="muted" style={{ fontSize: 13, marginTop: 4, wordBreak: "break-word" }}>
+                        {u.email}
+                        {u.department ? ` · ${u.department}` : ""}
+                        {u.year ? ` · Year ${u.year}` : ""}
+                        {u.rollNo ? ` · ${u.rollNo}` : ""}
                       </div>
                     </div>
 
-                    {canChangePosts ? (
-                      <div style={{ display: "flex", gap: 8, alignItems: "end", flexWrap: "wrap" }}>
-                        <label className="field-label" style={{ minWidth: 190 }}>
-                          <span>Post for {u.name}</span>
-                          <select
-                            className="select"
-                            value={draft}
-                            onChange={(e) => {
-                              setActionError("");
-                              setDrafts((prev) => ({ ...prev, [u.id]: e.target.value as Post }));
-                            }}
-                          >
-                            {POSTS.map((p) => (
-                              <option key={p.value} value={p.value}>{p.label}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={!changed || savingId !== null}
-                          onClick={() => requestChange(u)}
-                          style={{ minHeight: 44 }}
-                        >
-                          Save post
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        Read-only
-                      </div>
-                    )}
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <span className={`status-pill ${u.post === "faculty_coordinator" ? "status-open" : u.post === "student_lead" ? "status-open" : "status-neutral"}`}>
+                        {postLabel(u.post)}
+                      </span>
+                    </div>
                   </div>
-                  {canChangePosts && lastFaculty ? (
-                    <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--warning)" }}>
-                      At least one faculty coordinator must remain. This is the only one.
-                    </p>
-                  ) : null}
-                </li>
+
+                  <div style={{ display: "flex", gap: 10, alignItems: "end", flexWrap: "wrap" }}>
+                    <label style={{ display: "grid", gap: 6, minWidth: 220 }}>
+                      <span className="muted" style={{ fontSize: 12 }}>Assign post</span>
+                      <select
+                        value={u.post}
+                        disabled={!canManagePosts || reserved || savingId === u.id}
+                        onChange={(e) => {
+                          const next = e.target.value as Post;
+                          if (next === u.post) return;
+                          if (!(ASSIGNABLE_POSTS as readonly string[]).includes(next)) return;
+                          setConfirming({ user: u, nextPost: next });
+                        }}
+                        style={{ padding: "10px 12px", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)" }}
+                      >
+                        {POSTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                      </select>
+                    </label>
+                    {reserved ? <span className="muted" style={{ fontSize: 12 }}>This account is fixed as admin.</span> : null}
+                    {!reserved && !canManagePosts ? <span className="muted" style={{ fontSize: 12 }}>Admin only.</span> : null}
+                  </div>
+                </article>
               );
             })}
-          </ul>
-        )}
-      </div>
+            {visibleUsers.length === 0 ? <p className="muted">No users match this filter.</p> : null}
+          </section>
+        ) : null}
+
+        {confirming ? (
+          <div className="action-modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirm post change">
+            <div className="action-modal card">
+              <h3 style={{ marginTop: 0 }}>Confirm post change</h3>
+              <p className="muted" style={{ marginTop: 0 }}>
+                Change <strong>{confirming.user.name}</strong> ({confirming.user.email}) from <strong>{postLabel(confirming.user.post)}</strong> to <strong>{postLabel(confirming.nextPost)}</strong>?
+              </p>
+              <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+                Access updates are enforced server-side on the next request.
+              </p>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                <button type="button" className="btn-secondary" onClick={() => setConfirming(null)} disabled={savingId === confirming.user.id}>Cancel</button>
+                <button type="button" className="btn" onClick={() => void confirmChangePost()} disabled={savingId === confirming.user.id}>
+                  {savingId === confirming.user.id ? "Saving..." : "Confirm change"}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </main>
     </AdminGuard>
   );
 }

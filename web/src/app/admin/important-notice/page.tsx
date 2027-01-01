@@ -78,7 +78,7 @@ export default function AdminImportantNoticePage() {
   }
 
   return (
-    <AdminGuard>
+    <AdminGuard section="important_notice">
       <h1 style={{ marginTop: 0 }}>Important Notice Banner</h1>
       <p className="muted">Shows at the top of Home when active. Expired notices stop showing automatically.</p>
       <p className="muted" style={{ marginTop: 0 }}>

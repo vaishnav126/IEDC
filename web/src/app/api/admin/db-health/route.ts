@@ -1,5 +1,5 @@
 import { serverEnv, dbHealthcheck, getMissingRequiredEnvForDbMode, ok, fail } from "../../../../lib/server";
-import { ADMIN_POSTS, requireRole } from "../../../../lib/auth";
+import { requirePermission } from "../../../../lib/auth";
 
 /**
  * GET /api/admin/db-health (admin only)
@@ -8,7 +8,7 @@ import { ADMIN_POSTS, requireRole } from "../../../../lib/auth";
  * - In DB mode: performs a simple SELECT now() healthcheck.
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "db_health");
   if (!auth.ok) return auth.response;
   const missing = getMissingRequiredEnvForDbMode();
 

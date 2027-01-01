@@ -124,7 +124,7 @@ export default function AdminGamesPage() {
   const known = GAME_ITEMS.filter((g) => g.ready);
 
   return (
-    <AdminGuard>
+    <AdminGuard section="games">
       <div style={{ display: "grid", gap: 16 }}>
         <div>
           <p className="muted" style={{ margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em" }}>ADMIN</p>

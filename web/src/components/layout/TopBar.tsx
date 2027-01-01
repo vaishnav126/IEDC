@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { MENU_ITEMS } from "../../config/navigation";
+import { canAccessAdminPanel } from "../../config/roles";
 import { siteConfig } from "../../config/site";
 import { getMe, logout } from "../../lib/api";
 import { Logo } from "../ui/Logo";
@@ -31,7 +32,7 @@ export function TopBar({ userName }: TopBarProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [signedIn, setSignedIn] = useState<boolean>(false);
-  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [canAdmin, setCanAdmin] = useState<boolean>(false);
   const [authChecked, setAuthChecked] = useState(false);
   const [resolvedName, setResolvedName] = useState<string | undefined>(userName);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -44,7 +45,7 @@ export function TopBar({ userName }: TopBarProps) {
       if (readSignedOutHint()) {
         if (!active) return;
         setSignedIn(false);
-        setIsAdmin(false);
+        setCanAdmin(false);
         setResolvedName(undefined);
         setAuthChecked(true);
         return;
@@ -54,18 +55,18 @@ export function TopBar({ userName }: TopBarProps) {
         if (!active) return;
         if (!res.data) {
           setSignedIn(false);
-          setIsAdmin(false);
+          setCanAdmin(false);
           setResolvedName(undefined);
         } else {
           const name = res.data.name;
           setSignedIn(!!res.data.id || !!name);
-          setIsAdmin(res.data.post === "admin" || res.data.role === "admin");
+          setCanAdmin(canAccessAdminPanel((res.data.post as any) ?? null));
           setResolvedName(name || userName);
         }
       } catch {
         if (!active) return;
         setSignedIn(false);
-        setIsAdmin(false);
+        setCanAdmin(false);
         setResolvedName(undefined);
       } finally {
         if (active) setAuthChecked(true);
@@ -115,7 +116,7 @@ export function TopBar({ userName }: TopBarProps) {
       }
       writeSignedOutHint(true);
       setSignedIn(false);
-      setIsAdmin(false);
+      setCanAdmin(false);
       setResolvedName(undefined);
       router.push("/profile");
       router.refresh();
@@ -196,7 +197,7 @@ export function TopBar({ userName }: TopBarProps) {
                   padding: 6,
                 }}
               >
-                {MENU_ITEMS.filter((item) => !item.adminOnly || isAdmin).map((item) => {
+                {MENU_ITEMS.filter((item) => !item.adminPanelOnly || canAdmin).map((item) => {
                   const isAuth = item.authAction === "sign-in-out";
                   const label = isAuth ? (signedIn ? "Sign out" : "Sign in") : item.label;
                   const icon = isAuth ? (signedIn ? "log-out" : "log-in") : item.icon;

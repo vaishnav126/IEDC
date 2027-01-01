@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { mockIdeas, mockUsers } from "../../../../lib/mock-data";
 import { notifyUsers } from "../../../../lib/notifications";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../lib/auth";
 import { optionalString } from "../../../../lib/validate";
 import { recordAudit } from "../../../../lib/audit-store";
 import type { IdeaStatus } from "../../../../lib/types";
@@ -13,7 +13,7 @@ const VALID_STATUSES: IdeaStatus[] = ["new", "reviewing", "accepted", "declined"
 
 export async function GET(request: Request, ctx: Ctx) {
   // Admin-only detail view (aligns with idea review). Owners use GET /api/ideas/mine.
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "ideas");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const idea = mockIdeas.find((i) => i.id === id);
@@ -26,7 +26,7 @@ export async function GET(request: Request, ctx: Ctx) {
  * Body: { status, reviewNote? }
  */
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "ideas");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const idea = mockIdeas.find((i) => i.id === id);
@@ -47,7 +47,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (reviewNote.value !== undefined) idea.reviewNote = reviewNote.value;
   idea.updatedAt = new Date().toISOString();
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "idea",
     action: "update_idea_status",
     summary: `Set idea "${idea.title}" to ${idea.status}`,

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { mockEvents, mockRegistrations, mockUsers } from "../../../lib/mock-data";
 import { getEventDate, isIsoDate, isRegistrationOpen, safeTrim } from "../../../lib/utils";
 import type { Event } from "../../../lib/types";
-import { ADMIN_POSTS, getCurrentUser, jsonError, requireRole } from "../../../lib/auth";
+import { actorFromUser, getCurrentUser, jsonError, requirePermission } from "../../../lib/auth";
 import { optionalCapacity, optionalString, requireBoolean, requireString } from "../../../lib/validate";
 import { notifyUsers } from "../../../lib/notifications";
 import { recordAudit } from "../../../lib/audit-store";
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
  * Body: { title, description, date, venue, registrationOpen, capacity?, poster?, fee? }
  */
 export async function POST(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "events");
   if (!auth.ok) return auth.response;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
   // TODO(DB): persist.
   mockEvents.unshift(event);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "event",
     action: "create_event",
     summary: `Created event "${event.title}"`,

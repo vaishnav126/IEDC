@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { jsonError, requireAuth } from "../../../lib/auth";
+import { actorFromUser, jsonError, requireAuth } from "../../../lib/auth";
 import { optionalString } from "../../../lib/validate";
 import { isValidIndianMobile } from "../../../lib/utils";
 import { rememberGamesUser } from "../../../lib/repos/games";
@@ -134,7 +134,7 @@ export async function DELETE(request: Request) {
   if (userIdx >= 0) mockUsers.splice(userIdx, 1);
 
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "account",
     action: "delete_account",
     summary: `Deleted account for ${auth.user.name} (mock)`,

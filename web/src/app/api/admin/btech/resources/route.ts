@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../lib/auth";
 import {
   BTECH_CATEGORIES,
   createBTechResource,
@@ -15,7 +15,7 @@ import type { BTechCategory } from "../../../../../lib/types";
  * MOCK: lists all B.Tech resources for management.
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "btech");
   if (!auth.ok) return auth.response;
   const category = new URL(request.url).searchParams.get("category") as BTechCategory | null;
   let data = sortBTechResources(mockBTechResources);
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
  * MOCK: creates a B.Tech resource. Body: { category, title, description?, department?, semester?, url?, fileUrl? }
  */
 export async function POST(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "btech");
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return jsonError("Invalid JSON body.", 400);
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
 
   const resource = createBTechResource(parsed.value!);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "btech",
     action: "create_btech_resource",
     summary: `Added B.Tech resource "${resource.title}"`,

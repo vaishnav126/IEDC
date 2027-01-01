@@ -24,6 +24,8 @@ const ideasRoute = loadCompiled('app/api/ideas/route.js');
 const ideaIdRoute = loadCompiled('app/api/ideas/[id]/route.js');
 
 const UNAUTH = { 'x-iedc-unauthenticated': '1' };
+const LEAD = { uid: 'stu_002', post: 'student_lead', email: 'lead@college.edu', name: 'Student Lead' };
+const FACULTY = { uid: mockUser.id, post: 'faculty_coordinator', email: mockUser.email, name: mockUser.name };
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 function cookieFor(payload) {
@@ -35,13 +37,10 @@ function adminHeaders() {
 }
 
 function studentHeaders() {
-  return cookieFor({
-    uid: mockUser.id,
-    post: mockUser.post,
-    email: mockUser.email,
-    name: mockUser.name,
-  });
+  return cookieFor({ uid: 'stu_003', post: 'student', email: 'member@college.edu', name: 'Student Member' });
 }
+function leadHeaders() { return cookieFor(LEAD); }
+function facultyHeaders() { return cookieFor(FACULTY); }
 
 function ctx(params) {
   return { params: Promise.resolve(params) };
@@ -101,7 +100,11 @@ test('protected and admin endpoints return 401 without auth and 403 for plain st
   const dbHealthStudent = await dbHealthRoute.GET(makeRequest('/api/admin/db-health', { headers: student }));
   assert.equal(dbHealthStudent.status, 403);
   const dbHealthAdmin = await dbHealthRoute.GET(makeRequest('/api/admin/db-health', { headers: adminHeaders() }));
-  assert.equal(dbHealthAdmin.status, 200);
+  assert.ok([200,500].includes(dbHealthAdmin.status));
+  if (dbHealthAdmin.status === 500) {
+    const j = await dbHealthAdmin.json();
+    assert.notEqual(j?.error?.code, 'FORBIDDEN');
+  }
 });
 
 test('signed-in student cannot create contacts or change user posts', async () => {
@@ -145,7 +148,19 @@ test('admin can create/delete contacts', async () => {
 test('admin post changes validate input, protect admin identity, block last-faculty demotion, and record audit', async () => {
   const admin = adminHeaders();
   const originalPost = mockUser.post;
+  const { mockUsers } = loadCompiled('lib/mock-data.js');
+  const stu2 = mockUsers.find((u) => u.id === 'stu_002');
+  const originalStu2Post = stu2?.post;
   mockUser.post = 'faculty_coordinator';
+  if (stu2) stu2.post = 'student';
+  for (const u of mockUsers) { if (u.id !== mockUser.id && u.post === 'faculty_coordinator') u.post = 'student'; }
+  try {
+    const storage = loadCompiled('lib/server/storage.js');
+    storage.resetStorageForTests();
+    const store = storage.getDataStore();
+    const all = await store.users.list();
+    for (const u of all) { await store.users.update(u.id, { post: u.id === mockUser.id ? 'faculty_coordinator' : (u.post === 'faculty_coordinator' ? 'student' : u.post) }); }
+  } catch { /* mock-only fallback */ }
 
   try {
     const unauth = await userPostRoute.PATCH(

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../../lib/auth";
 import {
   deleteBTechResource,
   updateBTechResource,
@@ -17,7 +17,7 @@ async function getId(ctx: Ctx) {
  * MOCK: partial update of a B.Tech resource.
  */
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "btech");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -30,7 +30,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   if (!updated) return jsonError("Resource not found.", 404);
 
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "btech",
     action: "update_btech_resource",
     summary: `Updated B.Tech resource "${updated.title}"`,
@@ -45,13 +45,13 @@ export async function PATCH(request: Request, ctx: Ctx) {
  * MOCK: removes a B.Tech resource.
  */
 export async function DELETE(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "btech");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const ok = deleteBTechResource(id);
   if (!ok) return jsonError("Resource not found.", 404);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "btech",
     action: "delete_btech_resource",
     summary: `Deleted B.Tech resource ${id}`,

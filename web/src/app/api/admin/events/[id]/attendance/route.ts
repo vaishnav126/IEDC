@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../../lib/auth";
 import { mockEvents, mockRegistrations } from "../../../../../../lib/mock-data";
 import { isAttendanceStatus, isConfirmedRegistration } from "../../../../../../lib/content-rules";
 import { recordAudit } from "../../../../../../lib/audit-store";
@@ -16,7 +16,7 @@ async function getId(ctx: Ctx) {
  * Body: { updates: [{ registrationId: string, attendance: "pending" | "present" | "absent" }] }
  */
 export async function PATCH(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "attendance");
   if (!auth.ok) return auth.response;
   const eventId = await getId(ctx);
   const event = mockEvents.find((e) => e.id === eventId);
@@ -59,7 +59,7 @@ export async function PATCH(request: Request, ctx: Ctx) {
   const pendingCount = pending.filter((p) => p.attendance === "pending").length;
 
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "attendance",
     action: "mark_attendance",
     summary: `Updated attendance for "${event.title}" (${present} present, ${absent} absent, ${pendingCount} pending)`,

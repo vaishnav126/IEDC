@@ -229,7 +229,7 @@ export default function AdminContactsPage() {
   const sorted = sortContactsClient(contacts);
 
   return (
-    <AdminGuard>
+    <AdminGuard section="contacts">
       <div style={{ display: "grid", gap: 16 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <h1 style={{ margin: 0, flex: "1 1 220px", fontSize: 28 }}>Manage Contacts</h1>

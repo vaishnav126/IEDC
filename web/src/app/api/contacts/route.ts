@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../lib/auth";
 import {
   CONTACT_GROUPS,
   createContact,
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
  * MOCK: creates a contact in memory. Body: { name, role, group, department?, phone?, email?, photoUrl?, socials?, order? }
  */
 export async function POST(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "contacts");
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return jsonError("Invalid JSON body.", 400);
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
   const contact = createContact(parsed.value!);
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "contact",
     action: "create_contact",
     summary: `Added contact "${contact.name}" (${contact.role})`,

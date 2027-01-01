@@ -12,10 +12,12 @@ import {
   type FileUploadInput,
   type StoredFile,
 } from "./file-storage";
+import { assertLocalStorageAllowed } from "./service-config";
 
 type MetaIndex = Record<string, StoredFile>;
 
 export function createLocalFileStorage(uploadsDir?: string): FileStorage {
+  assertLocalStorageAllowed("files");
   const rootDir = uploadsDir
     ? path.resolve(uploadsDir)
     : path.resolve(process.cwd(), ".local-data", "uploads");

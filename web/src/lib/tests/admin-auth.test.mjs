@@ -11,7 +11,8 @@ const TEST_PASSWORD = 'unit-test-admin-password';
 process.env.SESSION_SECRET = TEST_SECRET;
 process.env.ADMIN_PASSWORD = TEST_PASSWORD;
 
-const { AUTH_STUB_ALLOW_MOCK, getCurrentUser, requireRole, ADMIN_POSTS } = loadCompiled('lib/auth.js');
+const { AUTH_STUB_ALLOW_MOCK, getCurrentUser, requirePermission } = loadCompiled('lib/auth.js');
+const { rolesForSection } = loadCompiled('config/roles.js');
 const {
   ADMIN_EMAIL,
   ADMIN_NAME,
@@ -112,7 +113,7 @@ test('admin login sets signed HTTP-only cookie and never exposes password', asyn
   assert.equal(user?.post, 'admin');
   assert.equal(user?.role, 'admin');
   assert.equal(user?.email, ADMIN_EMAIL);
-  const auth = await requireRole(req, ADMIN_POSTS);
+  const auth = await requirePermission(req, 'users');
   assert.equal(auth.ok, true);
 
   // Client-supplied role/identity headers cannot authenticate or escalate.
@@ -253,12 +254,12 @@ test('signup blocks reserved admin email/name/post and issues a student session'
   const user = await getCurrentUser(req);
   assert.equal(user?.email, base.email);
   assert.equal(user?.post, 'student');
-  const auth = await requireRole(req, ADMIN_POSTS);
+  const auth = await requirePermission(req, 'users');
   assert.equal(auth.ok, false);
   assert.equal(auth.response.status, 403);
 });
 
-test('proxy blocks /admin for signed-out and non-admin users, allows admin', async () => {
+test('proxy blocks signed-out /admin but allows any signed-in session through (API/page guards are authoritative)', async () => {
   const signedOut = proxy(new NextRequest('http://localhost/admin'));
   assert.equal(signedOut.status, 307);
   assert.match(signedOut.headers.get('location') || '', /\/login\?next=%2Fadmin/);
@@ -274,8 +275,9 @@ test('proxy blocks /admin for signed-out and non-admin users, allows admin', asy
       headers: { cookie: `${SESSION_COOKIE_NAME}=${studentToken}` },
     }),
   );
-  assert.equal(studentDenied.status, 307);
-  assert.equal(new URL(studentDenied.headers.get('location')).pathname, '/');
+  // Proxy gates on signed-in session only; page/API guards enforce roles.
+  assert.equal(studentDenied.status, 200);
+  assert.equal(studentDenied.headers.get('location'), null);
 
   const allowed = proxy(
     new NextRequest('http://localhost/admin', { headers: { cookie: adminCookie() } }),

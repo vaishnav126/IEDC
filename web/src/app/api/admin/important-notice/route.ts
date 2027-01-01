@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../lib/auth";
 import { listImportantNotices, upsertImportantNotice } from "../../../../lib/important-notice-store";
 import { optionalString, requireString, optionalBoolean } from "../../../../lib/validate";
 import { isIsoDate } from "../../../../lib/utils";
@@ -10,7 +10,7 @@ import { recordAudit } from "../../../../lib/audit-store";
  * Lists important notices (for admin management).
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "important_notice");
   if (!auth.ok) return auth.response;
   return NextResponse.json({ data: listImportantNotices() });
 }
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
  * Body: { id?, message, linkUrl?, linkLabel?, active?, startsAt?, expiresAt? }
  */
 export async function POST(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "important_notice");
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return jsonError("Invalid JSON body.", 400);
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     expiresAt: expiresAt.value,
   });
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "important_notice",
     action: "publish_important_notice",
     summary: `Published important notice banner: "${saved.message.slice(0, 80)}"`,

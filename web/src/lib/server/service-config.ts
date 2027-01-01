@@ -86,9 +86,23 @@ function partitionEnvKeys(keys: readonly string[]) {
   return { values, present, missing };
 }
 
+export function assertLocalStorageAllowed(kind: "data" | "files"): void {
+  if (process.env.NODE_ENV === "production") {
+    const label = kind === "data" ? "Local data store" : "Local file storage";
+    const required =
+      kind === "data"
+        ? SUPABASE_ENV_KEYS.join(", ")
+        : GOOGLE_DRIVE_ENV_KEYS.join(", ");
+    throw new Error(
+      `${label} is disabled when NODE_ENV=production. Configure ${required} instead.`,
+    );
+  }
+}
+
 export function resolveDataStoreConfig(): DataStoreConfig {
   const { values, present, missing } = partitionEnvKeys(SUPABASE_ENV_KEYS);
   if (present.length === 0) {
+    assertLocalStorageAllowed("data");
     return { kind: "local", dataDir: getLocalDataDir() };
   }
   if (missing.length > 0) {
@@ -108,6 +122,7 @@ export function resolveDataStoreConfig(): DataStoreConfig {
 export function resolveFileStorageConfig(): FileStorageConfig {
   const { values, present, missing } = partitionEnvKeys(GOOGLE_DRIVE_ENV_KEYS);
   if (present.length === 0) {
+    assertLocalStorageAllowed("files");
     return { kind: "local", uploadsDir: `${getLocalDataDir()}/uploads` };
   }
   if (missing.length > 0) {

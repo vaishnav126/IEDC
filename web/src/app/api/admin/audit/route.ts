@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../lib/auth";
 import { auditTypeOfFilter, listAuditEntries, listAuditTypes } from "../../../../lib/audit-store";
 
 /**
@@ -7,7 +7,7 @@ import { auditTypeOfFilter, listAuditEntries, listAuditTypes } from "../../../..
  * MOCK: returns admin audit log entries newest-first, optionally filtered by type.
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "activity_log");
   if (!auth.ok) return auth.response;
   const url = new URL(request.url);
   const type = (url.searchParams.get("type") || "").trim();

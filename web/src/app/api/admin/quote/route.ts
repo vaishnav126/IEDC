@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../lib/auth";
 import {
   clearQuoteOverride,
   getQuoteOverride,
@@ -13,7 +13,7 @@ import { recordAudit } from "../../../../lib/audit-store";
  * MOCK: returns the stored Home quote override (active or scheduled/inactive), or null.
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "quote");
   if (!auth.ok) return auth.response;
   return NextResponse.json({ data: getQuoteOverride() });
 }
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
  * Body: { text, attribution, startsAt?, endsAt? }
  */
 export async function POST(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "quote");
   if (!auth.ok) return auth.response;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return jsonError("Invalid JSON body.", 400);
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     endsAt: endsAt.value,
   });
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "quote",
     action: "set_quote_override",
     summary: `Set custom Home quote: "${saved.text.slice(0, 60)}"`,
@@ -64,12 +64,12 @@ export async function POST(request: Request) {
  * MOCK: clears the override so Home returns to the daily quote rotation.
  */
 export async function DELETE(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "quote");
   if (!auth.ok) return auth.response;
   const cleared = clearQuoteOverride();
   if (cleared) {
     recordAudit({
-      actor: auth.user,
+      actor: actorFromUser(auth.user),
       type: "quote",
       action: "clear_quote_override",
       summary: "Cleared custom Home quote override",

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, requireRole } from "../../../../../../lib/auth";
+import { actorFromUser, requirePermission } from "../../../../../../lib/auth";
 import { gamesRepo } from "../../../../../../lib/repos/games";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 /** GET /api/admin/games/:id/scores?limit=50 (admin) - recent scores for moderation */
 export async function GET(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "games");
   if (!auth.ok) return auth.response;
   const { id } = await ctx.params;
   const url = new URL(request.url);

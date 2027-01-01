@@ -126,6 +126,53 @@ test('service config selects local when blank, remote when complete, and errors 
   );
 });
 
+test('local data and file storage fail closed when NODE_ENV=production', () => {
+  withEnv(
+    {
+      NODE_ENV: 'production',
+      SUPABASE_URL: undefined,
+      SUPABASE_SECRET_KEY: undefined,
+      GOOGLE_CLIENT_ID: undefined,
+      GOOGLE_CLIENT_SECRET: undefined,
+      GOOGLE_REFRESH_TOKEN: undefined,
+      GOOGLE_DRIVE_FOLDER_ID: undefined,
+    },
+    () => {
+      assert.throws(() => resolveDataStoreConfig(), /disabled when NODE_ENV=production/);
+      assert.throws(() => resolveFileStorageConfig(), /disabled when NODE_ENV=production/);
+      assert.throws(() => getDataStore(), /disabled when NODE_ENV=production/);
+      assert.throws(() => getFileStorage(), /disabled when NODE_ENV=production/);
+      assert.throws(() => createLocalDataStore({ seed: false }), /disabled when NODE_ENV=production/);
+      assert.throws(() => createLocalFileStorage(), /disabled when NODE_ENV=production/);
+    },
+  );
+
+  // Partial remote config still throws ServiceConfigError in production.
+  withEnv(
+    { NODE_ENV: 'production', SUPABASE_URL: 'https://demo.supabase.co', SUPABASE_SECRET_KEY: '' },
+    () => {
+      assert.throws(() => resolveDataStoreConfig(), (err) => err instanceof ServiceConfigError);
+    },
+  );
+
+  // Complete remote configs continue to work in production.
+  withEnv(
+    {
+      NODE_ENV: 'production',
+      SUPABASE_URL: 'https://demo.supabase.co',
+      SUPABASE_SECRET_KEY: 'sb_secret_test_123',
+      GOOGLE_CLIENT_ID: 'cid',
+      GOOGLE_CLIENT_SECRET: 'csec',
+      GOOGLE_REFRESH_TOKEN: 'rtok',
+      GOOGLE_DRIVE_FOLDER_ID: 'folder123',
+    },
+    () => {
+      assert.equal(resolveDataStoreConfig().kind, 'supabase');
+      assert.equal(resolveFileStorageConfig().kind, 'gdrive');
+    },
+  );
+});
+
 test('LocalDataStore persists all entities across restarts and strips passwordHash', async () => {
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'iedc-ds-'));
   const filePath = path.join(tmpDir, 'store.json');

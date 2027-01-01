@@ -158,27 +158,63 @@ Server rules:
 ## V1 stub strategy
 When DB is not connected, route handlers may return data from `web/src/lib/mock-data.ts` but must keep the same response shape.
 
-## Roles and authorization (phase 2)
+## Roles and authorization (RBAC)
 
 ### User `post` field
-- Values: `student` (default) | `student_lead` | `faculty_coordinator`.
+- Values: `student` (default) | `student_lead` | `faculty_coordinator` | `admin` (reserved).
 - Stored server-side on the user record. Clients cannot set/change it.
-- Only `faculty_coordinator` may change another user's `post` via `PATCH /api/users/:id/post`.
-- `GET/PATCH /api/me` return `post` as **read-only**. Requests that include `post` or `role` are rejected with `403`.
-- Content write permissions: `student_lead` and `faculty_coordinator` (admins). Reads remain public/auth as before.
+- `GET /api/me` returns the current user including `post` (read-only). `PATCH /api/me` cannot change `post`/`role`; reserved-admin identity fields are protected.
+- The reserved admin account is env-driven (`ADMIN_EMAIL` default `admin@iedctec`, name `Admin`) and logs in with `ADMIN_PASSWORD` (not a normal DB user). It cannot be demoted, deleted, renamed into/out of reserved identity, or assigned via post-management.
 
-### PATCH `/api/users/:id/post` (`faculty_coordinator` only)
-Request: `{ "post": "student" | "student_lead" | "faculty_coordinator" }`.
-- Caller's `post` is verified from session server-side; client cannot grant itself this permission.
-- Success `200` `{ "data": User }`; `403` for non-faculty; `404` if user missing.
+### Session model (server truth)
+- Auth uses a signed HTTP-only session cookie (`iedc_session` by default) signed with `SESSION_SECRET` (HMAC SHA-256, expiry = `SESSION_TTL_DAYS`, default 14 days). Cookie flags: `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` in production.
+- The session payload identifies the user (`uid`, plus email/name/post snapshot) only for transport; **authorization never trusts a role/post claim from the cookie for non-admin users**.
+- On every request, `getCurrentUser()/requireAuth()` verifies the signed cookie, then re-reads the non-admin user's current `post` from the user store (`getDataStore().users.getById()`, mock fallback). This means **demotion/promotion takes effect immediately** (stale cookie cannot retain admin access).
+- The reserved admin is recognized only by reserved identity + a valid admin session (post `admin`, reserved email). `x-iedc-*` client role/identity headers are ignored (except test-only `x-iedc-unauthenticated: 1` to force unauthenticated).
 
-### Auth helpers/middleware (server-side, `web/src/lib/auth.ts`)
-- `requireAuth(request)`: derives the current user from a verified session (scaffold uses `mockUser`). Returns `401` JSON `{ error: { message } }` when unauthenticated.
-- `requireRole(request, roles)`: extends `requireAuth` and returns `403` when the user's `post` is not in the given list.
-- Dev-only simulation: header `x-iedc-unauthenticated: 1` makes `requireAuth` return `401`. Real implementation must verify a session cookie/JWT and load `post` from the DB.
+### Permission table (single source of truth)
+Defined in `web/src/config/roles.ts` (`ADMIN_SECTION_PERMISSIONS`) and enforced by `requirePermission(request, section)` on every admin API route and by `AdminGuard`/admin page checks in the UI.
 
-### Error shape used by new endpoints
-`{ "error": { "message": "..." } }` with proper status codes: `400` validation, `401` unauthenticated, `403` forbidden, `404` not found, `409` conflict, `413` payload too large, `415` unsupported media type.
+| Section | Allowed posts | Notes |
+|---|---|---|
+| `events` | admin, faculty_coordinator, student_lead | event create/edit/delete |
+| `notices` | admin, faculty_coordinator, student_lead | notice create/edit/delete |
+| `ideas` | admin, faculty_coordinator, student_lead | idea list/review/status |
+| `important_notice` | admin, faculty_coordinator, student_lead | banner manage |
+| `games` | admin, faculty_coordinator, student_lead | game admin endpoints |
+| `registrations` | admin, faculty_coordinator, student_lead | event registrations admin |
+| `attendance` | admin, faculty_coordinator, student_lead | attendance updates |
+| `certificates` | admin, faculty_coordinator, student_lead | issue/list/revoke certificates |
+| `contacts` | admin, faculty_coordinator, student_lead | contact create/edit/delete |
+| `btech` | admin, faculty_coordinator, student_lead | B.Tech resource management |
+| `quote` | admin, faculty_coordinator, student_lead | quote management |
+| `activity_log` | admin, faculty_coordinator, student_lead | audit log read |
+| `users` | admin only | post/user management |
+| `db_health` | admin only | DB health check |
+
+Admin-panel access (`/admin`): `admin`, `faculty_coordinator`, `student_lead`. Students are not admin-panel users.
+
+### Post management (admin only)
+- `GET /api/users` (`users` section, admin only): lists users (search via `?q=`).
+- `PATCH /api/users/:id/post` (`users` section, admin only): body `{ "post": "student" | "student_lead" | "faculty_coordinator" }`.
+  - only the reserved admin may change posts; faculty/student_lead receive `403`.
+  - cannot assign `admin`; cannot change/demote the reserved admin account; cannot demote the last `faculty_coordinator` (`409`).
+  - success `200` `{ "data": User }`; `404` if missing.
+  - records an audit entry with actor (id/name/post/email) and `meta.from` / `meta.to`.
+- UI: `/admin/users` is admin-only, lists/searches users, confirm-before-save, reserved admin row is locked.
+
+### Route guard behavior
+- `web/src/proxy.ts` gates `/admin/*` on a valid signed-in session only (it does not read the user store). Unauthenticated -> redirect to `/login?next=...`.
+- Page guards (`AdminGuard`) and all admin APIs enforce the permission table per section; APIs return `401` unauthenticated / `403` forbidden.
+
+### Auth helpers (server-side, `web/src/lib/auth.ts`)
+- `getCurrentUser(request)`: verifies signed session, re-reads non-admin post from store.
+- `requireAuth(request)`: `401` when unauthenticated.
+- `requirePermission(request, section)`: `401`/`403` based on permission table.
+- `actorFromUser(user)`: audit actor identity (id/name/post/email).
+
+### Error shape
+`{ "error": { "message": "...", ... } }` with status codes: `400` validation, `401` unauthenticated, `403` forbidden, `404` not found, `409` conflict, `413` payload too large, `415` unsupported media type.
 
 ## Content management endpoints (new)
 
@@ -186,7 +222,7 @@ Request: `{ "post": "student" | "student_lead" | "faculty_coordinator" }`.
 #### GET `/api/notices` (public, existing)
 Unchanged. Returns `{ data: Notice[] }`. Supports `limit`, `pinnedFirst`, `category`.
 
-#### POST `/api/notices` (admin: `student_lead` | `faculty_coordinator`)
+#### POST `/api/notices` (admin: section `notices` — admin/faculty_coordinator/student_lead)
 Request:
 ```json
 { "title": "Notice title", "body": "Notice body", "pinned": false, "createdAt": "2026-06-10T10:00:00+05:30" }
@@ -198,10 +234,10 @@ Request:
 #### GET `/api/notices/:id` (public)
 Returns `200` `{ "data": Notice }` or `404`.
 
-#### PATCH `/api/notices/:id` (admin)
+#### PATCH `/api/notices/:id` (admin: section `notices`)
 Body may include `title`, `body`, `pinned`, `createdAt`. Same validation as POST where provided. Success `200` `{ "data": Notice }`.
 
-#### DELETE `/api/notices/:id` (admin)
+#### DELETE `/api/notices/:id` (admin: section `notices`)
 Success `200` `{ "data": { "ok": true } }`; `404` if missing.
 
 Notice schema fields used by these endpoints: `id`, `title`, `body`, `pinned`, `createdAt`; legacy `date`, `category`, `postedBy`, `attachmentUrl` are preserved for existing UIs.
@@ -211,7 +247,7 @@ Notice schema fields used by these endpoints: `id`, `title`, `body`, `pinned`, `
 Unchanged query behavior. Each event in the response additionally includes:
 - `registered: boolean` — whether the current session user has an active registration for that event (`false` for anonymous users).
 
-#### POST `/api/events` (admin: `student_lead` | `faculty_coordinator`)
+#### POST `/api/events` (admin: section `events` — admin/faculty_coordinator/student_lead)
 Request:
 ```json
 {
@@ -228,10 +264,10 @@ Request:
 - Optional: `capacity` (positive integer), `poster` / `posterUrl` (string URL/path).
 - Success: `201` `{ "data": Event }`.
 
-#### PATCH `/api/events/:id` (admin)
+#### PATCH `/api/events/:id` (admin: section `events`)
 May update any of the POST fields. `capacity` can be cleared by sending `null`. Success `200` `{ "data": Event }`.
 
-#### DELETE `/api/events/:id` (admin)
+#### DELETE `/api/events/:id` (admin: section `events`)
 Success `200` `{ "data": { "ok": true } }`; `404` if missing.
 
 Event schema fields used by these endpoints: `id`, `title`, `description`, `date`, `venue`, `registrationOpen`, `capacity?`, `posterUrl?`. Existing fields (`startAt`, `endAt`, `type`, `mode`, `registrationDeadline`, `organizer`, etc.) remain for backward compatibility.
@@ -261,13 +297,13 @@ Request:
 #### GET `/api/ideas/mine` (auth required)
 Returns `{ "data": Idea[] }` containing only ideas created by the current user.
 
-#### GET `/api/ideas` (admin roles only)
+#### GET `/api/ideas` (admin: section `ideas` — admin/faculty_coordinator/student_lead)
 Returns `{ "data": Idea[] }` for review. Optional `status` query filter: `new|reviewing|accepted|declined`. Non-admins get `403`.
 
 #### GET `/api/ideas/:id` (public stub)
 Returns `{ "data": Idea }` or `404`. Owner-or-admin scoping is a TODO for real auth.
 
-#### PATCH `/api/ideas/:id` (admin roles only)
+#### PATCH `/api/ideas/:id` (admin: section `ideas`)
 Request:
 ```json
 { "status": "reviewing", "reviewNote": "Looks promising; needs a prototype." }
@@ -321,7 +357,7 @@ ull when none is active (client renders nothing).
 `
 Rules: only notices with ctive=true, startsAt <= now (or null), and expiresAt > now (or null) are returned. Expired notices stop showing automatically.
 
-#### GET /api/admin/important-notice (admin: student_lead | aculty_coordinator)
+#### GET /api/admin/important-notice (admin: section `important_notice` — admin/faculty_coordinator/student_lead)
 Lists important notices for management. { "data": ImportantNotice[] }.
 
 #### POST /api/admin/important-notice (admin)
@@ -369,14 +405,13 @@ Computes due reminders (1 day / 1 hour windows) for users registered to upcoming
 - TODO(scheduler): invoke every ~15 minutes (Vercel Cron / GitHub Actions / server cron).
 
 ### Payments (fee-ready, no gateway)
-- events.fee: number (INR), default 0.   = free.
-- 
-egistrations.status: pending_payment | confirmed | cancelled | registered(legacy). Free event confirms immediately; paid event becomes pending_payment.
+- events.fee: number (INR), default 0. `0` = free.
+- `registrations.status`: pending_payment | confirmed | cancelled | registered(legacy). Free event confirms immediately; paid event becomes pending_payment.
 - payments table/record (empty store now): { id, registrationId, amount, currency:"INR", gateway:"none"|"razorpay"|"manual", gatewayReference?, status:"pending"|"paid"|"failed"|"refunded", createdAt, updatedAt? }.
 - No payment gateway integrated. TODO(Razorpay): create order on register, verify webhook, mark registration confirmed on payment success. Never store card details.
 
 ## Schema / migration notes (additions for this update)
-- events: add ee integer NOT NULL DEFAULT 0 (INR).
+- events: add fee integer NOT NULL DEFAULT 0 (INR).
 - 
 egistrations: extend status enum with pending_payment, confirmed (keep 
 egistered for legacy rows).

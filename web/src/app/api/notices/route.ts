@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mockNotices } from "../../../lib/mock-data";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../lib/auth";
 import { notifyUsers } from "../../../lib/notifications";
 import { mockUsers } from "../../../lib/mock-data";
 import { optionalBoolean, optionalString, requireString } from "../../../lib/validate";
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 
 /** POST /api/notices (admin: student_lead | faculty_coordinator) */
 export async function POST(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "notices");
   if (!auth.ok) return auth.response;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   };
   mockNotices.unshift(notice); // TODO(DB): persist.
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "notice",
     action: "publish_notice",
     summary: `Published notice "${notice.title}"`,

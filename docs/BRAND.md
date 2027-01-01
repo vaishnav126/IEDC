@@ -1,4 +1,4 @@
-﻿# IEDC TEC CONNECT - Brand Guide ("Ember Glow")
+# IEDC TEC CONNECT - Brand Guide ("Ember Glow")
 
 This is the reference for app UI and student-made promo material (posters, Instagram posts, stickers, merch). The app's source of truth for colours is `web/src/styles/tokens.css` (synced in `web/src/config/theme.ts`). Change the accent once there (`--accent` / `--ember-500`) to rebrand the app.
 

@@ -47,7 +47,7 @@ export default function AdminIdeasPage() {
   }
 
   return (
-    <AdminGuard>
+    <AdminGuard section="ideas">
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16 }}>
         <h1 style={{ margin: 0, flex: 1 }}>Review Ideas</h1>
         <button type="button" onClick={() => router.push("/admin")}>Back</button>

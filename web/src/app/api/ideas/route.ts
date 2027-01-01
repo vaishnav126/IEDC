@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mockIdeas } from "../../../lib/mock-data";
-import { ADMIN_POSTS, jsonError, requireAuth, requireRole } from "../../../lib/auth";
+import { actorFromUser, jsonError, requireAuth, requirePermission } from "../../../lib/auth";
 import { requireString } from "../../../lib/validate";
 import type { Idea, IdeaStatus } from "../../../lib/types";
 
@@ -11,7 +11,7 @@ const VALID_STATUSES: IdeaStatus[] = ["new", "reviewing", "accepted", "declined"
  * Lists all ideas for review.
  */
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "ideas");
   if (!auth.ok) return auth.response;
   const url = new URL(request.url);
   const status = url.searchParams.get("status") as IdeaStatus | null;

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../lib/auth";
 import { deleteCertificate } from "../../../../../lib/certificate-store";
 import { recordAudit } from "../../../../../lib/audit-store";
 
@@ -14,14 +14,14 @@ async function getId(ctx: Ctx) {
  * a new certificate via POST /api/admin/events/:eventId/certificates.
  */
 export async function DELETE(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "certificates");
   if (!auth.ok) return auth.response;
   const id = await getId(ctx);
   const removed = deleteCertificate(id);
   if (!removed) return jsonError("Certificate not found.", 404);
 
   recordAudit({
-    actor: auth.user,
+    actor: actorFromUser(auth.user),
     type: "certificate",
     action: "revoke_certificate",
     summary: `Revoked certificate for ${removed.studentName} (${removed.eventTitle})`,

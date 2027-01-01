@@ -32,6 +32,7 @@ import type {
   QuoteOverride,
   Registration,
 } from "../types";
+import { assertLocalStorageAllowed } from "./service-config";
 import type {
   AuthSessionRecord,
   AuthTokenPurpose,
@@ -179,6 +180,7 @@ export type LocalDataStoreOptions = {
 };
 
 export function createLocalDataStore(opts: LocalDataStoreOptions = {}): DataStore {
+  assertLocalStorageAllowed("data");
   const dir = opts.dataDir
     ? path.resolve(opts.dataDir)
     : opts.filePath

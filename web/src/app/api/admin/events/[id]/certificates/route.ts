@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_POSTS, jsonError, requireRole } from "../../../../../../lib/auth";
+import { actorFromUser, jsonError, requirePermission } from "../../../../../../lib/auth";
 import { mockEvents, mockRegistrations } from "../../../../../../lib/mock-data";
 import {
   evaluateCertificateCandidate,
@@ -24,7 +24,7 @@ async function getId(ctx: Ctx) {
  * eligibility state/reason (only confirmed + marked present are eligible).
  */
 export async function GET(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "certificates");
   if (!auth.ok) return auth.response;
   const eventId = await getId(ctx);
   const event = mockEvents.find((e) => e.id === eventId);
@@ -62,7 +62,7 @@ export async function GET(request: Request, ctx: Ctx) {
  * Eligibility: confirmed registration AND attendance === "present" AND no active cert.
  */
 export async function POST(request: Request, ctx: Ctx) {
-  const auth = await requireRole(request, ADMIN_POSTS);
+  const auth = await requirePermission(request, "certificates");
   if (!auth.ok) return auth.response;
   const eventId = await getId(ctx);
   const event = mockEvents.find((e) => e.id === eventId);
@@ -125,7 +125,7 @@ export async function POST(request: Request, ctx: Ctx) {
 
   if (issued.length > 0) {
     recordAudit({
-      actor: auth.user,
+      actor: actorFromUser(auth.user),
       type: "certificate",
       action: "issue_certificate",
       summary: `Issued ${issued.length} certificate${issued.length === 1 ? "" : "s"} for "${event.title}"`,

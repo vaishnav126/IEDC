@@ -63,7 +63,7 @@ export default function AdminCertificatesOverviewPage() {
   });
 
   return (
-    <AdminGuard>
+    <AdminGuard section="certificates">
       <div style={{ display: "grid", gap: 16 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <h1 style={{ margin: 0, flex: "1 1 220px", fontSize: 28 }}>Certificates Overview</h1>

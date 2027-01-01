@@ -3,16 +3,20 @@ import { mockAdminUser, mockUsers } from "./mock-data";
 import type { Post, User } from "./types";
 import { verifySessionToken, readCookieValue, SESSION_COOKIE_NAME } from "./server/session";
 import { isReservedAdminEmail, normalizeEmail } from "./server/admin-auth";
+import { canAccessSection, type AdminSection } from "../config/roles";
+import { getDataStore } from "./server/storage";
+import { toPublicUser, type StoredUser } from "./server/data-store";
 
 /**
  * Server-side auth.
  *
- * Sessions are signed HTTP-only cookies (SESSION_SECRET) issued by
- * /api/auth/login and /api/auth/signup. The `post` claim comes from the verified
- * server-side session / user record; client-sent role/post headers are ignored.
+ * The signed HTTP-only session cookie identifies the user only (uid).
+ * For non-admin users the current post is re-read from the user store on every
+ * request so a demotion takes effect immediately. The reserved admin is
+ * recognised by reserved identity + a valid admin session.
  *
- * AUTH_STUB_ALLOW_MOCK is OFF: no implicit mock user. Header
- * `x-iedc-unauthenticated: 1` forces an unauthenticated request (test helper).
+ * AUTH_STUB_ALLOW_MOCK is OFF: no implicit mock user and no client role headers.
+ * Header `x-iedc-unauthenticated: 1` forces an unauthenticated request (test helper).
  */
 export const AUTH_STUB_ALLOW_MOCK = false;
 
@@ -20,32 +24,73 @@ export type AuthResult =
   | { ok: true; user: User }
   | { ok: false; response: NextResponse };
 
+export type AuthActor = {
+  id: string;
+  name: string;
+  post: Post;
+  email?: string;
+};
+
 export function jsonError(message: string, status = 400, extra?: Record<string, unknown>) {
   return NextResponse.json({ error: { message, ...extra } }, { status });
 }
 
-export async function getCurrentUser(request: Request): Promise<User | null> {
-  if (request.headers.get("x-iedc-unauthenticated") === "1") return null;
-
-  const token = readCookieValue(request.headers.get("cookie"), SESSION_COOKIE_NAME);
-  const session = verifySessionToken(token);
-  if (!session) return null;
-
-  // Only the reserved admin email backed by a signed `admin` session is admin.
-  if (isReservedAdminEmail(session.email) && session.post === "admin") {
-    return {
-      ...mockAdminUser,
-      id: session.uid || mockAdminUser.id,
-      name: session.name || mockAdminUser.name,
-    };
+function getRequestHeader(request: Request, name: string): string | null {
+  try {
+    return request.headers.get(name);
+  } catch {
+    return null;
   }
+}
 
-  // For all other users, the server-side user record is authoritative.
-  const existing = mockUsers.find(
-    (u) => u.id === session.uid && normalizeEmail(u.email) === normalizeEmail(session.email),
-  );
-  if (!existing) return null;
-  return { ...existing };
+function hasUnauthenticatedHeader(request: Request): boolean {
+  const value = (getRequestHeader(request, "x-iedc-unauthenticated") || "").trim().toLowerCase();
+  return value === "1" || value === "true";
+}
+
+function resolveReservedAdmin(payload: { uid: string; post: Post; email: string; name: string }): User | null {
+  if (payload.post !== "admin") return null;
+  if (!isReservedAdminEmail(payload.email)) return null;
+  return {
+    ...mockAdminUser,
+    id: payload.uid || mockAdminUser.id,
+    email: normalizeEmail(payload.email),
+    name: payload.name || mockAdminUser.name,
+    post: "admin",
+    role: "admin",
+  };
+}
+
+function resolveMockUserById(id: string): User | null {
+  return mockUsers.find((u) => u.id === id) ?? null;
+}
+
+async function resolveStoredUserById(id: string): Promise<User | null> {
+  try {
+    const store = getDataStore();
+    const found = await store.users.getById(id);
+    return found ? toPublicUser(found as StoredUser) : null;
+  } catch {
+    // Keep existing mock/in-memory flows working when no store is configured.
+    return resolveMockUserById(id);
+  }
+}
+
+export async function getCurrentUser(request: Request): Promise<User | null> {
+  if (hasUnauthenticatedHeader(request)) return null;
+
+  const token = readCookieValue(getRequestHeader(request, "cookie"), SESSION_COOKIE_NAME);
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
+
+  const admin = resolveReservedAdmin(payload);
+  if (admin) return admin;
+
+  const stored = await resolveStoredUserById(payload.uid);
+  if (stored) return stored;
+
+  // Fallback for mock signup sessions where the user exists only in mockUsers memory.
+  return resolveMockUserById(payload.uid);
 }
 
 export async function requireAuth(request: Request): Promise<AuthResult> {
@@ -56,19 +101,30 @@ export async function requireAuth(request: Request): Promise<AuthResult> {
   return { ok: true, user };
 }
 
-export function hasRole(user: Pick<User, "post">, roles: Post[]) {
-  return roles.includes(user.post);
-}
-
-export async function requireRole(request: Request, roles: Post[]): Promise<AuthResult> {
+export async function requireRole(request: Request, allowedPosts: readonly Post[]): Promise<AuthResult> {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth;
-  if (!hasRole(auth.user, roles)) {
-    return { ok: false, response: jsonError("You do not have permission to perform this action.", 403) };
+  if (!allowedPosts.includes(auth.user.post)) {
+    return {
+      ok: false,
+      response: jsonError("You do not have permission to perform this action.", 403),
+    };
   }
   return auth;
 }
 
-/** Only `admin` can open /admin, call admin APIs, or change posts. */
-export const ADMIN_POSTS: Post[] = ["admin"];
-export const FACULTY_ONLY: Post[] = ["admin"];
+export async function requirePermission(request: Request, section: AdminSection): Promise<AuthResult> {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth;
+  if (!canAccessSection(auth.user.post, section)) {
+    return {
+      ok: false,
+      response: jsonError("You do not have permission to perform this action.", 403),
+    };
+  }
+  return auth;
+}
+
+export function actorFromUser(user: Pick<User, "id" | "name" | "post" | "email">): AuthActor {
+  return { id: user.id, name: user.name, post: user.post, email: user.email };
+}
